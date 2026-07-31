@@ -57,8 +57,15 @@ disk, only `origin/main`.
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------- |
 | **Active milestone**     | 2 — Chat, Streaming, Timeline, Context Engine                                                                    |
 | **Active plan**          | [`plans/2026-07-31-milestone-2-context-and-timeline.md`](./plans/2026-07-31-milestone-2-context-and-timeline.md) |
+| **Spike plan**           | [`plans/2026-07-31-milestone-2-verification-spikes.md`](./plans/2026-07-31-milestone-2-verification-spikes.md)   |
 | **Last verified commit** | `36d4dcd` (Milestone 1 complete)                                                                                 |
 | **Blocked on**           | Nothing                                                                                                          |
+
+**Roadmap change in flight.** [`specs/2026-07-31-cursor-feel-design.md`](./specs/2026-07-31-cursor-feel-design.md)
+is approved and rewrites the milestone list below into six milestones organised around a
+Cursor-like interaction layer. **The list below is still the old one** — it is rewritten by
+Task V5 of the spike plan, once the four spikes have reported. Until then, trust the list
+below for what is done, and the spec for where this is going.
 
 **Known gap carried forward from M1:** the extension has never been run inside a
 real VS Code window. Everything is typechecked and unit-tested, but nobody has
