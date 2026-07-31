@@ -1,0 +1,33 @@
+/**
+ * Command ids.
+ *
+ * They live in `shared` because three places need them and none of those places
+ * may depend on the others: the extension host registers them, the webview
+ * invokes them by id, and `core` builds typed descriptors around them. Keeping
+ * them here is what lets the UI avoid importing `core` (which pulls in
+ * `node:child_process` and cannot be bundled into a webview).
+ */
+
+export const COMMAND_ID_PREFIX = 'claudeStudio';
+
+export const COMMAND_IDS = {
+  ask: `${COMMAND_ID_PREFIX}.ask`,
+  edit: `${COMMAND_ID_PREFIX}.edit`,
+  explain: `${COMMAND_ID_PREFIX}.explain`,
+  refactor: `${COMMAND_ID_PREFIX}.refactor`,
+  generateTest: `${COMMAND_ID_PREFIX}.generateTest`,
+  optimize: `${COMMAND_ID_PREFIX}.optimize`,
+  review: `${COMMAND_ID_PREFIX}.review`,
+  continue: `${COMMAND_ID_PREFIX}.continue`,
+  resume: `${COMMAND_ID_PREFIX}.resume`,
+  cancel: `${COMMAND_ID_PREFIX}.cancel`,
+  searchContext: `${COMMAND_ID_PREFIX}.searchContext`,
+  workspaceSummary: `${COMMAND_ID_PREFIX}.workspaceSummary`,
+  fixDiagnostics: `${COMMAND_ID_PREFIX}.fixDiagnostics`,
+  explainError: `${COMMAND_ID_PREFIX}.explainError`,
+  showView: `${COMMAND_ID_PREFIX}.showView`,
+  openSettings: `${COMMAND_ID_PREFIX}.openSettings`,
+} as const;
+
+export type CommandKey = keyof typeof COMMAND_IDS;
+export type CommandId = (typeof COMMAND_IDS)[CommandKey];
