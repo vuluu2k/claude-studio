@@ -1,0 +1,331 @@
+/*
+ * Styling is driven entirely by VS Code's theme variables, so light mode, dark
+ * mode and high-contrast come for free and always match the surrounding editor.
+ * No hardcoded colours.
+ */
+
+:root {
+  --cs-gap: 8px;
+  --cs-radius: 6px;
+  --cs-border: var(--vscode-panel-border, rgba(128, 128, 128, 0.35));
+  --cs-muted: var(--vscode-descriptionForeground);
+  --cs-motion: 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --cs-motion: 1ms linear;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  color: var(--vscode-foreground);
+  background: transparent;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+/* ---------- view switcher ---------- */
+
+.switcher {
+  display: flex;
+  gap: 2px;
+  padding: 6px 6px 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--cs-border);
+}
+
+.switcher::-webkit-scrollbar {
+  display: none;
+}
+
+.switcher__tab {
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  border: none;
+  border-radius: var(--cs-radius) var(--cs-radius) 0 0;
+  background: transparent;
+  color: var(--cs-muted);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    color var(--cs-motion),
+    background var(--cs-motion);
+}
+
+.switcher__tab:hover {
+  color: var(--vscode-foreground);
+  background: var(--vscode-toolbar-hoverBackground);
+}
+
+.switcher__tab[aria-selected='true'] {
+  color: var(--vscode-foreground);
+  box-shadow: inset 0 -2px 0 var(--vscode-focusBorder);
+}
+
+.switcher__tab:focus-visible,
+.composer__input:focus-visible,
+.button:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+
+/* ---------- shared ---------- */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--cs-gap);
+}
+
+.button {
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--cs-radius);
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+  font: inherit;
+  cursor: pointer;
+  transition: background var(--cs-motion);
+}
+
+.button:hover:not(:disabled) {
+  background: var(--vscode-button-hoverBackground);
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.button--ghost {
+  background: transparent;
+  color: var(--cs-muted);
+  border-color: var(--cs-border);
+}
+
+.button--ghost:hover:not(:disabled) {
+  background: var(--vscode-toolbar-hoverBackground);
+  color: var(--vscode-foreground);
+}
+
+.muted {
+  color: var(--cs-muted);
+}
+
+.empty {
+  padding: 24px 12px;
+  text-align: center;
+  color: var(--cs-muted);
+  line-height: 1.5;
+}
+
+/* ---------- notice ---------- */
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--cs-gap);
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--cs-border);
+  background: var(--vscode-inputValidation-infoBackground);
+  color: var(--vscode-foreground);
+}
+
+.notice--warning {
+  background: var(--vscode-inputValidation-warningBackground);
+}
+
+.notice--error {
+  background: var(--vscode-inputValidation-errorBackground);
+}
+
+.notice__message {
+  flex: 1;
+  word-break: break-word;
+}
+
+.notice__dismiss {
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  padding: 0 4px;
+}
+
+/* ---------- chat ---------- */
+
+.entry {
+  padding: 6px 8px;
+  border-radius: var(--cs-radius);
+  margin-bottom: 4px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  animation: cs-fade var(--cs-motion);
+}
+
+@keyframes cs-fade {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+}
+
+.entry--local {
+  background: var(--vscode-textBlockQuote-background);
+  border-left: 2px solid var(--vscode-focusBorder);
+}
+
+.entry--tool_use,
+.entry--init,
+.entry--result {
+  font-family: var(--vscode-editor-font-family);
+  font-size: 0.9em;
+  color: var(--cs-muted);
+  padding: 3px 8px;
+}
+
+.entry--thinking {
+  color: var(--cs-muted);
+  font-style: italic;
+}
+
+.entry--error {
+  color: var(--vscode-errorForeground);
+}
+
+/* ---------- composer ---------- */
+
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--cs-gap);
+  border-top: 1px solid var(--cs-border);
+}
+
+.composer__input {
+  width: 100%;
+  min-height: 56px;
+  max-height: 200px;
+  padding: 6px 8px;
+  border: 1px solid var(--vscode-input-border, var(--cs-border));
+  border-radius: var(--cs-radius);
+  background: var(--vscode-input-background);
+  color: var(--vscode-input-foreground);
+  font: inherit;
+  resize: vertical;
+}
+
+.composer__row {
+  display: flex;
+  align-items: center;
+  gap: var(--cs-gap);
+}
+
+.composer__hint {
+  flex: 1;
+  font-size: 0.85em;
+  color: var(--cs-muted);
+}
+
+/* ---------- tasks ---------- */
+
+.task {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius);
+  margin-bottom: 6px;
+}
+
+.task__header {
+  display: flex;
+  align-items: baseline;
+  gap: var(--cs-gap);
+}
+
+.task__title {
+  flex: 1;
+  word-break: break-word;
+}
+
+.task__state {
+  font-size: 0.8em;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--cs-muted);
+}
+
+.task__state--running,
+.task__state--planning {
+  color: var(--vscode-charts-blue, var(--vscode-focusBorder));
+}
+
+.task__state--completed {
+  color: var(--vscode-charts-green, var(--cs-muted));
+}
+
+.task__state--failed {
+  color: var(--vscode-errorForeground);
+}
+
+.task__actions {
+  display: flex;
+  gap: 6px;
+}
+
+/* ---------- status ---------- */
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-top: 1px solid var(--cs-border);
+  font-size: 0.85em;
+  color: var(--cs-muted);
+}
+
+.status__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--vscode-charts-green, currentColor);
+  flex: 0 0 auto;
+}
+
+.status__dot--offline {
+  background: var(--vscode-errorForeground);
+}

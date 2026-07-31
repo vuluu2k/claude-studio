@@ -1,0 +1,228 @@
+{
+  "name": "claude-studio",
+  "displayName": "Claude Studio",
+  "description": "AI engineering workspace for VS Code, powered by the Claude Code CLI.",
+  "version": "0.1.0",
+  "publisher": "claude-studio",
+  "private": true,
+  "license": "MIT",
+  "//type": "Source is ESM so it can import the workspace packages. The bundle is emitted as dist/extension.cjs — the .cjs extension forces CommonJS at load time, which is what the VS Code extension host requires.",
+  "type": "module",
+  "engines": {
+    "vscode": "^1.90.0",
+    "node": ">=20.10.0"
+  },
+  "categories": [
+    "AI",
+    "Programming Languages",
+    "Other"
+  ],
+  "main": "./dist/extension.cjs",
+  "activationEvents": [],
+  "scripts": {
+    "build": "node esbuild.mjs --production",
+    "watch": "node esbuild.mjs --watch",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "package": "vsce package --no-dependencies"
+  },
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "claudeStudio",
+          "title": "Claude Studio",
+          "icon": "resources/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "claudeStudio": [
+        {
+          "type": "webview",
+          "id": "claudeStudio.sidebar",
+          "name": "Claude Studio",
+          "visibility": "visible"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "claudeStudio.ask",
+        "title": "Ask",
+        "category": "Claude"
+      },
+      {
+        "command": "claudeStudio.edit",
+        "title": "Edit",
+        "category": "Claude"
+      },
+      {
+        "command": "claudeStudio.explain",
+        "title": "Explain",
+        "category": "Claude"
+      },
+      {
+        "command": "claudeStudio.refactor",
+        "title": "Refactor",
+        "category": "Claude"
+      },
+      {
+        "command": "claudeStudio.generateTest",
+        "title": "Generate Test",
+        "category": "Claude"
+      },
+      {
+        "command": "claudeStudio.optimize",
+        "title": "Optimize",
+        "category": "Claude"
+      },
+      {
+        "command": "claudeStudio.review",
+        "title": "Review",
+        "category": "Claude"
+      },
+      {
+        "command": "claudeStudio.continue",
+        "title": "Continue",
+        "category": "Claude"
+      },
+      {
+        "command": "claudeStudio.resume",
+        "title": "Resume",
+        "category": "Claude"
+      },
+      {
+        "command": "claudeStudio.cancel",
+        "title": "Cancel",
+        "category": "Claude"
+      },
+      {
+        "command": "claudeStudio.searchContext",
+        "title": "Search Context",
+        "category": "Claude"
+      },
+      {
+        "command": "claudeStudio.workspaceSummary",
+        "title": "Workspace Summary",
+        "category": "Claude"
+      },
+      {
+        "command": "claudeStudio.fixDiagnostics",
+        "title": "Fix Diagnostics",
+        "category": "Claude"
+      },
+      {
+        "command": "claudeStudio.explainError",
+        "title": "Explain Error",
+        "category": "Claude"
+      },
+      {
+        "command": "claudeStudio.showView",
+        "title": "Show View",
+        "category": "Claude"
+      },
+      {
+        "command": "claudeStudio.openSettings",
+        "title": "Open Settings",
+        "category": "Claude"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "claudeStudio.showView",
+          "when": "false"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "claudeStudio.ask",
+        "key": "ctrl+alt+a",
+        "mac": "cmd+alt+a",
+        "when": "editorTextFocus || claudeStudio.active"
+      },
+      {
+        "command": "claudeStudio.edit",
+        "key": "ctrl+alt+e",
+        "mac": "cmd+alt+e",
+        "when": "editorTextFocus"
+      },
+      {
+        "command": "claudeStudio.cancel",
+        "key": "ctrl+alt+escape",
+        "mac": "cmd+alt+escape"
+      }
+    ],
+    "configuration": {
+      "title": "Claude Studio",
+      "properties": {
+        "claudeStudio.engine.executable": {
+          "type": "string",
+          "default": "claude",
+          "markdownDescription": "Path to the Claude Code CLI. Leave as `claude` to use the one on your PATH."
+        },
+        "claudeStudio.engine.model": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Model alias (`opus`, `sonnet`, `fable`) or full id. Empty means the CLI decides."
+        },
+        "claudeStudio.engine.runTimeoutMs": {
+          "type": "number",
+          "default": 600000,
+          "minimum": 10000,
+          "description": "Milliseconds before a run is force-killed."
+        },
+        "claudeStudio.engine.additionalDirectories": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "markdownDescription": "Extra directories the CLI may read, passed as `--add-dir`."
+        },
+        "claudeStudio.engine.strictMcpConfig": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Pass `--strict-mcp-config` so only MCP servers configured for this workspace are loaded."
+        },
+        "claudeStudio.engine.includeHookEvents": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Include hook lifecycle events in the Timeline. Verbose; useful when debugging hooks."
+        },
+        "claudeStudio.tasks.concurrency": {
+          "type": "number",
+          "default": 1,
+          "minimum": 1,
+          "maximum": 8,
+          "description": "How many agent tasks may run at once. Keep at 1 so edits stay reviewable."
+        },
+        "claudeStudio.logLevel": {
+          "type": "string",
+          "enum": [
+            "trace",
+            "debug",
+            "info",
+            "warn",
+            "error",
+            "off"
+          ],
+          "default": "info",
+          "description": "Verbosity of the Claude Studio output channel."
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "@claude-studio/core": "workspace:*",
+    "@claude-studio/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@claude-studio/ui": "workspace:*",
+    "@types/vscode": "^1.90.0",
+    "@vscode/vsce": "^3.2.1",
+    "esbuild": "^0.24.2",
+    "vitest": "^2.1.8"
+  }
+}

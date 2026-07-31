@@ -1,0 +1,121 @@
+import { COMMAND_IDS, isTerminalTaskState, type SidebarViewId } from '@claude-studio/shared';
+import type { JSX } from 'react';
+import { useCallback, useEffect, useMemo, useReducer } from 'react';
+
+import { onHostMessage, postToHost, sendReady } from './bridge/vscode-api.js';
+import { ChatView } from './components/chat-view.js';
+import { RoadmapView } from './components/roadmap-view.js';
+import { SettingsView } from './components/settings-view.js';
+import { TasksView } from './components/tasks-view.js';
+import { ViewSwitcher } from './components/view-switcher.js';
+import { initialState, reducer } from './state/store.js';
+
+export function App(): JSX.Element {
+  const [state, dispatch] = useReducer(reducer, initialState);
+
+  useEffect(() => {
+    const unsubscribe = onHostMessage((message) => {
+      dispatch({ type: 'host', message });
+    });
+    sendReady();
+    return unsubscribe;
+  }, []);
+
+  const activeTask = useMemo(
+    () => state.tasks.find((task) => !isTerminalTaskState(task.state)),
+    [state.tasks],
+  );
+  const busy = activeTask !== undefined || state.pendingRequestId !== undefined;
+
+  const selectView = useCallback((view: SidebarViewId) => {
+    dispatch({ type: 'selectView', view });
+    postToHost({ type: 'webview/selectView', view });
+  }, []);
+
+  const submitPrompt = useCallback((prompt: string) => {
+    const requestId = crypto.randomUUID();
+    dispatch({ type: 'promptSubmitted', requestId, prompt, timestamp: Date.now() });
+    postToHost({ type: 'webview/submitPrompt', requestId, prompt });
+  }, []);
+
+  const cancelTask = useCallback((taskId: string) => {
+    postToHost({ type: 'webview/cancelTask', taskId });
+  }, []);
+
+  const retryTask = useCallback((taskId: string) => {
+    postToHost({ type: 'webview/retryTask', taskId });
+  }, []);
+
+  const cancelActive = useCallback(() => {
+    if (activeTask) {
+      cancelTask(activeTask.id);
+    }
+  }, [activeTask, cancelTask]);
+
+  return (
+    <div className="app">
+      <ViewSwitcher active={state.activeView} onSelect={selectView} />
+
+      {state.notice === undefined ? null : (
+        <div className={`notice notice--${state.notice.severity}`} role="status">
+          <span className="notice__message">{state.notice.message}</span>
+          <button
+            type="button"
+            className="notice__dismiss"
+            aria-label="Dismiss"
+            onClick={() => {
+              dispatch({ type: 'dismissNotice' });
+            }}
+          >
+            ×
+          </button>
+        </div>
+      )}
+
+      {renderView()}
+
+      <div className="status">
+        <span
+          className={`status__dot${state.capabilities?.engine.available === true ? '' : ' status__dot--offline'}`}
+          aria-hidden="true"
+        />
+        <span>
+          {state.capabilities === undefined
+            ? 'Connecting…'
+            : state.capabilities.engine.available
+              ? `Claude Code ${state.capabilities.engine.version ?? ''}`.trim()
+              : 'Claude Code CLI unavailable'}
+        </span>
+        {busy ? <span>· working</span> : null}
+      </div>
+    </div>
+  );
+
+  function renderView(): JSX.Element {
+    switch (state.activeView) {
+      case 'chat':
+        return (
+          <ChatView
+            entries={state.entries}
+            busy={busy}
+            engineAvailable={state.capabilities?.engine.available ?? false}
+            onSubmit={submitPrompt}
+            onCancel={cancelActive}
+          />
+        );
+      case 'tasks':
+        return <TasksView tasks={state.tasks} onCancel={cancelTask} onRetry={retryTask} />;
+      case 'settings':
+        return (
+          <SettingsView
+            capabilities={state.capabilities}
+            onOpenSettings={() => {
+              postToHost({ type: 'webview/executeCommand', commandId: COMMAND_IDS.openSettings });
+            }}
+          />
+        );
+      default:
+        return <RoadmapView view={state.activeView} />;
+    }
+  }
+}

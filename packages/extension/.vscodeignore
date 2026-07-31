@@ -1,0 +1,11 @@
+# Only the bundle and its assets ship. Source, configs and tests do not.
+src/**
+tsconfig.json
+esbuild.mjs
+.vscodeignore
+**/*.map
+**/*.ts
+node_modules/**
+!dist/extension.cjs
+!dist/webview/**
+!resources/**

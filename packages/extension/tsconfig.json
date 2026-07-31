@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // esbuild produces the bundle; tsc only typechecks, so no project output.
+    "noEmit": true,
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "incremental": false,
+    "rootDir": "./src",
+    "types": ["node", "vscode"]
+  },
+  "include": ["src/**/*.ts"]
+}

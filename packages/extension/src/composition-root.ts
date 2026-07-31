@@ -1,0 +1,182 @@
+/**
+ * Composition root — the one place that knows every concrete implementation.
+ *
+ * Nothing else in the codebase calls a constructor of a service it does not
+ * own. Swapping the CLI engine for a Gemini adapter, or the output-channel
+ * logger for a test double, is a change to this file alone.
+ */
+
+import {
+  CliClaudeEngine,
+  CommandBus,
+  NodeProcessRunner,
+  ServiceContainer,
+  TaskQueue,
+  Tokens,
+  type EngineConfig,
+} from '@claude-studio/core';
+import {
+  type Clock,
+  type HostCapabilities,
+  type IdGenerator,
+  type ILogger,
+  PROTOCOL_VERSION,
+  createIdGenerator,
+  systemClock,
+  type EngineAvailability,
+} from '@claude-studio/shared';
+import * as vscode from 'vscode';
+
+import { registerCommands } from './commands/register-commands.js';
+import { EngineTaskExecutor } from './runtime/engine-task-executor.js';
+import { probeEngine } from './runtime/engine-availability.js';
+import { RunBroadcaster } from './runtime/run-broadcaster.js';
+import { OutputChannelLogger } from './vscode/output-channel-logger.js';
+import {
+  affectsStudioConfiguration,
+  readConfiguration,
+  type StudioConfiguration,
+} from './vscode/configuration.js';
+import { SIDEBAR_VIEW_TYPE, SidebarViewProvider } from './views/sidebar-view-provider.js';
+
+export interface StudioRuntime extends vscode.Disposable {
+  readonly container: ServiceContainer;
+  readonly sidebar: SidebarViewProvider;
+  readonly logger: ILogger;
+}
+
+export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
+  const container = new ServiceContainer();
+
+  // Configuration is re-read on every access so a settings change takes effect
+  // on the next run without reloading the window.
+  let configuration: StudioConfiguration = readConfiguration();
+  const rootLogger = OutputChannelLogger.create(
+    'Claude Studio',
+    systemClock,
+    configuration.logLevel,
+  );
+
+  let engineAvailability: EngineAvailability = {
+    available: false,
+    executable: configuration.engine.executable,
+    problem: 'Checking…',
+  };
+
+  container.registerValue<ILogger>(Tokens.logger, rootLogger, { owned: true });
+  container.registerValue<Clock>(Tokens.clock, systemClock);
+  container.registerValue<IdGenerator>(Tokens.ids, createIdGenerator());
+  container.registerSingleton(Tokens.processRunner, () => new NodeProcessRunner());
+  container.registerValue<() => EngineConfig>(
+    Tokens.engineConfigProvider,
+    () => configuration.engine,
+  );
+
+  container.registerSingleton(
+    Tokens.claudeEngine,
+    (resolver) =>
+      new CliClaudeEngine({
+        processRunner: resolver.get(Tokens.processRunner),
+        clock: resolver.get(Tokens.clock),
+        ids: resolver.get(Tokens.ids),
+        logger: resolver.get(Tokens.logger),
+        getConfig: resolver.get(Tokens.engineConfigProvider),
+      }),
+  );
+
+  container.registerSingleton(
+    Tokens.commandBus,
+    (resolver) => new CommandBus({ logger: resolver.get(Tokens.logger) }),
+  );
+
+  const broadcaster = new RunBroadcaster(systemClock);
+
+  container.registerSingleton(
+    Tokens.taskQueue,
+    (resolver) =>
+      new TaskQueue({
+        executor: new EngineTaskExecutor({
+          engine: resolver.get(Tokens.claudeEngine),
+          broadcaster,
+          logger: resolver.get(Tokens.logger),
+        }),
+        clock: resolver.get(Tokens.clock),
+        ids: resolver.get(Tokens.ids),
+        logger: resolver.get(Tokens.logger),
+        concurrency: configuration.tasksConcurrency,
+      }),
+  );
+
+  const taskQueue = container.get(Tokens.taskQueue);
+  const commandBus = container.get(Tokens.commandBus);
+
+  const sidebar = new SidebarViewProvider({
+    extensionUri: context.extensionUri,
+    taskQueue,
+    commandBus,
+    broadcaster,
+    logger: rootLogger,
+    getCapabilities: (): HostCapabilities => ({
+      protocolVersion: PROTOCOL_VERSION,
+      extensionVersion: readExtensionVersion(context),
+      engine: engineAvailability,
+      ...(vscode.workspace.name === undefined ? {} : { workspaceName: vscode.workspace.name }),
+    }),
+  });
+
+  context.subscriptions.push(
+    broadcaster,
+    sidebar,
+    vscode.window.registerWebviewViewProvider(SIDEBAR_VIEW_TYPE, sidebar, {
+      // Keep chat scroll position and streaming state when the sidebar is hidden.
+      webviewOptions: { retainContextWhenHidden: true },
+    }),
+    registerCommands({ commandBus, taskQueue, sidebar, logger: rootLogger }),
+    vscode.workspace.onDidChangeConfiguration((event) => {
+      if (!affectsStudioConfiguration(event)) {
+        return;
+      }
+      configuration = readConfiguration();
+      rootLogger.setLevel(configuration.logLevel);
+      rootLogger.info('configuration reloaded');
+    }),
+    container,
+  );
+
+  // Probing spawns a process, so it must not block activation.
+  void probeEngine({
+    processRunner: container.get(Tokens.processRunner),
+    executable: configuration.engine.executable,
+    cwd: configuration.engine.cwd,
+    logger: rootLogger,
+  }).then((availability) => {
+    engineAvailability = availability;
+    // The webview may already have its initial state; push the probe result.
+    sidebar.refreshState();
+    if (!availability.available) {
+      sidebar.notify(
+        'error',
+        `Claude Code CLI not usable ('${availability.executable}'): ${availability.problem ?? 'unknown problem'}`,
+      );
+    }
+  });
+
+  return {
+    container,
+    sidebar,
+    logger: rootLogger,
+    dispose: () => {
+      container.dispose();
+    },
+  };
+}
+
+function readExtensionVersion(context: vscode.ExtensionContext): string {
+  // `packageJSON` is typed as `any` by @types/vscode; narrow it before reading.
+  const manifest: unknown = context.extension.packageJSON;
+  if (typeof manifest !== 'object' || manifest === null) {
+    return '0.0.0';
+  }
+  const version: unknown = (manifest as { version?: unknown }).version;
+  return typeof version === 'string' ? version : '0.0.0';
+}
