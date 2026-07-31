@@ -1,0 +1,154 @@
+/**
+ * Claude Code CLI `--output-format stream-json` wire types.
+ *
+ * Derived from real output captured from `claude 2.1.220`, not from memory.
+ * Two properties of the real stream drive the design here:
+ *
+ *  1. The `result` line puts `type` LAST in the object, so a reader must
+ *     `JSON.parse` the whole line — prefix matching on `{"type":` silently
+ *     misses the most important event.
+ *  2. The CLI adds fields between versions. Every interface below is therefore
+ *     a *partial* view: unknown fields are ignored, and unknown `type` values
+ *     survive as `raw` events rather than being dropped.
+ *
+ * Nothing outside this folder should import these types — they are the
+ * adapter's private vocabulary. The rest of the app consumes the normalised
+ * `EngineEvent` union from `@claude-studio/shared`.
+ */
+
+export interface CliMcpServer {
+  readonly name?: unknown;
+  readonly status?: unknown;
+}
+
+export interface CliSystemInitLine {
+  readonly type: 'system';
+  readonly subtype: 'init';
+  readonly session_id?: unknown;
+  readonly cwd?: unknown;
+  readonly model?: unknown;
+  readonly permissionMode?: unknown;
+  readonly tools?: unknown;
+  readonly mcp_servers?: unknown;
+  readonly claude_code_version?: unknown;
+}
+
+export interface CliSystemHookLine {
+  readonly type: 'system';
+  readonly subtype: 'hook_started' | 'hook_response';
+  readonly hook_name?: unknown;
+  readonly hook_event?: unknown;
+  readonly outcome?: unknown;
+}
+
+export interface CliContentBlock {
+  readonly type?: unknown;
+  readonly text?: unknown;
+  readonly thinking?: unknown;
+  readonly id?: unknown;
+  readonly name?: unknown;
+  readonly input?: unknown;
+  readonly tool_use_id?: unknown;
+  readonly content?: unknown;
+  readonly is_error?: unknown;
+}
+
+export interface CliAssistantLine {
+  readonly type: 'assistant';
+  readonly message?: { readonly content?: unknown };
+  readonly parent_tool_use_id?: unknown;
+  readonly session_id?: unknown;
+}
+
+/** Tool results come back on `user` lines, as `tool_result` content blocks. */
+export interface CliUserLine {
+  readonly type: 'user';
+  readonly message?: { readonly content?: unknown };
+  readonly parent_tool_use_id?: unknown;
+  readonly session_id?: unknown;
+}
+
+export interface CliRateLimitLine {
+  readonly type: 'rate_limit_event';
+  readonly rate_limit_info?: {
+    readonly status?: unknown;
+    readonly resetsAt?: unknown;
+  };
+}
+
+export interface CliUsage {
+  readonly input_tokens?: unknown;
+  readonly output_tokens?: unknown;
+  readonly cache_read_input_tokens?: unknown;
+  readonly cache_creation_input_tokens?: unknown;
+}
+
+export interface CliResultLine {
+  readonly type: 'result';
+  readonly subtype?: unknown;
+  readonly is_error?: unknown;
+  readonly result?: unknown;
+  readonly session_id?: unknown;
+  readonly duration_ms?: unknown;
+  readonly num_turns?: unknown;
+  readonly total_cost_usd?: unknown;
+  readonly usage?: CliUsage;
+  readonly api_error_status?: unknown;
+}
+
+export type CliStreamLine =
+  | CliSystemInitLine
+  | CliSystemHookLine
+  | CliAssistantLine
+  | CliUserLine
+  | CliRateLimitLine
+  | CliResultLine;
+
+/* ------------------------------------------------------------------ */
+/* stdin (`--input-format stream-json`)                                */
+/* ------------------------------------------------------------------ */
+
+export interface CliUserInputLine {
+  readonly type: 'user';
+  readonly message: {
+    readonly role: 'user';
+    readonly content: readonly { readonly type: 'text'; readonly text: string }[];
+  };
+}
+
+export function createUserInputLine(text: string): CliUserInputLine {
+  return {
+    type: 'user',
+    message: { role: 'user', content: [{ type: 'text', text }] },
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* defensive readers                                                   */
+/* ------------------------------------------------------------------ */
+
+export function asString(value: unknown, fallback = ''): string {
+  return typeof value === 'string' ? value : fallback;
+}
+
+export function asNumber(value: unknown, fallback = 0): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+}
+
+export function asBoolean(value: unknown, fallback = false): boolean {
+  return typeof value === 'boolean' ? value : fallback;
+}
+
+export function asStringArray(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+    : [];
+}
+
+export function asRecordArray(value: unknown): Record<string, unknown>[] {
+  return Array.isArray(value)
+    ? value.filter(
+        (item): item is Record<string, unknown> => typeof item === 'object' && item !== null,
+      )
+    : [];
+}

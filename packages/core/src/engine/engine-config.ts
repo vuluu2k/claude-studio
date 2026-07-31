@@ -1,0 +1,104 @@
+/**
+ * Engine configuration.
+ *
+ * Every tunable lives here with an explicit default, and `packages/extension`
+ * overlays VS Code settings on top. Nothing downstream reads a literal.
+ */
+
+/** The one CLI permission mode set that `claude --help` accepts on 2.1.x. */
+export const CLI_PERMISSION_MODES = [
+  'acceptEdits',
+  'auto',
+  'bypassPermissions',
+  'manual',
+  'dontAsk',
+  'plan',
+] as const;
+
+export type CliPermissionMode = (typeof CLI_PERMISSION_MODES)[number];
+
+export function isCliPermissionMode(value: unknown): value is CliPermissionMode {
+  return typeof value === 'string' && (CLI_PERMISSION_MODES as readonly string[]).includes(value);
+}
+
+/** Engine-level intents. Each maps to a CLI permission mode + prompt framing. */
+export const ENGINE_MODES = ['plan', 'execute', 'edit', 'review'] as const;
+export type EngineMode = (typeof ENGINE_MODES)[number];
+
+export interface EngineModePolicy {
+  readonly permissionMode: CliPermissionMode;
+  /** Appended to the system prompt to frame the mode. Empty string = no append. */
+  readonly systemPromptAppend: string;
+}
+
+/**
+ * Mode → CLI policy.
+ *
+ * `plan` and `review` are read-only intents, so they run under the CLI's own
+ * `plan` permission mode: the model cannot write files even if it decides to
+ * try. This is what enforces "Không bao giờ edit file ngay" at the process
+ * boundary rather than by asking the model nicely.
+ */
+export const DEFAULT_MODE_POLICIES: Readonly<Record<EngineMode, EngineModePolicy>> = {
+  plan: {
+    permissionMode: 'plan',
+    systemPromptAppend:
+      'You are running inside Claude Studio in PLAN mode. Investigate and produce a concrete, ordered plan. Do not modify any file.',
+  },
+  review: {
+    permissionMode: 'plan',
+    systemPromptAppend:
+      'You are running inside Claude Studio in REVIEW mode. Read and critique the code. Do not modify any file.',
+  },
+  edit: {
+    permissionMode: 'acceptEdits',
+    systemPromptAppend:
+      'You are running inside Claude Studio in EDIT mode. Apply the requested change. Every edit is surfaced to the user for review before it is kept.',
+  },
+  execute: {
+    permissionMode: 'acceptEdits',
+    systemPromptAppend:
+      'You are running inside Claude Studio in EXECUTE mode. Carry out the approved plan.',
+  },
+};
+
+export interface EngineConfig {
+  /** Path or name of the CLI binary. */
+  readonly executable: string;
+  /** Working directory for the child process. */
+  readonly cwd: string;
+  /** Model alias or full id; empty string means "let the CLI decide". */
+  readonly model: string;
+  /** Extra directories the CLI may read, passed as `--add-dir`. */
+  readonly additionalDirectories: readonly string[];
+  /** Milliseconds before an idle run is force-killed. */
+  readonly runTimeoutMs: number;
+  /** Grace period between SIGTERM and SIGKILL on cancel. */
+  readonly killGraceMs: number;
+  /** Max buffered engine events per run before the oldest are dropped. */
+  readonly eventBufferCapacity: number;
+  /** Ignore ambient MCP config and use only what the extension supplies. */
+  readonly strictMcpConfig: boolean;
+  /** Include hook lifecycle events; useful for the Timeline, noisy otherwise. */
+  readonly includeHookEvents: boolean;
+  readonly modePolicies: Readonly<Record<EngineMode, EngineModePolicy>>;
+}
+
+export const DEFAULT_ENGINE_CONFIG: Omit<EngineConfig, 'cwd'> = {
+  executable: 'claude',
+  model: '',
+  additionalDirectories: [],
+  runTimeoutMs: 10 * 60 * 1000,
+  killGraceMs: 5000,
+  eventBufferCapacity: 20_000,
+  strictMcpConfig: false,
+  includeHookEvents: false,
+  modePolicies: DEFAULT_MODE_POLICIES,
+};
+
+export function createEngineConfig(
+  cwd: string,
+  overrides: Partial<EngineConfig> = {},
+): EngineConfig {
+  return { ...DEFAULT_ENGINE_CONFIG, cwd, ...overrides };
+}

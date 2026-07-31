@@ -1,0 +1,54 @@
+/**
+ * The command catalogue — one typed descriptor per user-facing action.
+ *
+ * Ids come from `@claude-studio/shared` so the webview can reference them
+ * without depending on this package; the payload/result types are added here,
+ * where the handlers live. `definitions.test.ts` keeps both in sync with the
+ * extension manifest.
+ */
+
+import { COMMAND_IDS, type EngineRunId, type SidebarViewId } from '@claude-studio/shared';
+
+import { defineCommand } from './command-bus.js';
+
+export { COMMAND_ID_PREFIX, COMMAND_IDS } from '@claude-studio/shared';
+
+export interface PromptPayload {
+  /** When omitted, the handler asks the user. */
+  readonly prompt?: string;
+}
+
+export interface ResumePayload {
+  readonly sessionId: string;
+  readonly prompt: string;
+}
+
+export interface CancelPayload {
+  /** When omitted, every active run is cancelled. */
+  readonly runId?: EngineRunId;
+}
+
+export interface ShowViewPayload {
+  readonly view: SidebarViewId;
+}
+
+export const Commands = {
+  ask: defineCommand<PromptPayload>(COMMAND_IDS.ask, 'Ask'),
+  edit: defineCommand<PromptPayload>(COMMAND_IDS.edit, 'Edit'),
+  explain: defineCommand<PromptPayload>(COMMAND_IDS.explain, 'Explain'),
+  refactor: defineCommand<PromptPayload>(COMMAND_IDS.refactor, 'Refactor'),
+  generateTest: defineCommand<PromptPayload>(COMMAND_IDS.generateTest, 'Generate Test'),
+  optimize: defineCommand<PromptPayload>(COMMAND_IDS.optimize, 'Optimize'),
+  review: defineCommand<PromptPayload>(COMMAND_IDS.review, 'Review'),
+  continue: defineCommand<PromptPayload>(COMMAND_IDS.continue, 'Continue'),
+  resume: defineCommand<ResumePayload>(COMMAND_IDS.resume, 'Resume'),
+  cancel: defineCommand<CancelPayload>(COMMAND_IDS.cancel, 'Cancel'),
+  searchContext: defineCommand<PromptPayload>(COMMAND_IDS.searchContext, 'Search Context'),
+  workspaceSummary: defineCommand(COMMAND_IDS.workspaceSummary, 'Workspace Summary'),
+  fixDiagnostics: defineCommand<PromptPayload>(COMMAND_IDS.fixDiagnostics, 'Fix Diagnostics'),
+  explainError: defineCommand<PromptPayload>(COMMAND_IDS.explainError, 'Explain Error'),
+  showView: defineCommand<ShowViewPayload>(COMMAND_IDS.showView, 'Show View'),
+  openSettings: defineCommand(COMMAND_IDS.openSettings, 'Open Settings'),
+} as const;
+
+export const ALL_COMMANDS = Object.values(Commands);
