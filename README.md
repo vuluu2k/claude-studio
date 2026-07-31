@@ -80,6 +80,11 @@ done.
 
 ## Status
 
+Progress is tracked in git so it is identical on every machine:
+**[`docs/superpowers/PROGRESS.md`](./docs/superpowers/PROGRESS.md)**. Start there
+after a `git pull` — it says which milestone is active, which plan to open, and
+which step to continue from. Plans live in `docs/superpowers/plans/`.
+
 **Milestone 1 complete** — architecture, extension scaffold, `ClaudeEngine`,
 sidebar, command system, task queue.
 

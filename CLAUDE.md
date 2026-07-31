@@ -40,6 +40,15 @@ The wire format belongs to someone else's tool and changes between versions.
 
 ## Milestones
 
+**Read `docs/superpowers/PROGRESS.md` first, every session.** It is the source of
+truth for what is done and what is active — checked into git so it is the same on
+every machine. Tick a checkbox in the same commit as the work it describes; a
+ticked box with no commit behind it will mislead the next machine.
+
+Detailed per-milestone plans live in `docs/superpowers/plans/`. Write the next
+milestone's plan only when the current one closes — writing it earlier means
+inventing details about code that does not exist yet.
+
 Do not start the next milestone until the current one is complete and verified.
 After each: explain the architecture, state the trade-offs, self-review, refactor,
 propose next steps.
