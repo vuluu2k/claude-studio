@@ -18,7 +18,25 @@ export interface CliInvocation {
   readonly mode: EngineMode;
   /** Extra system prompt text on top of the mode policy (e.g. workspace memory). */
   readonly systemPromptAppend?: string;
+  /**
+   * Ask the host before each write, over the stream-json channel.
+   *
+   * Undocumented in `claude --help`; probes V6 and V7 establish that it exists
+   * and how it behaves. Only meaningful alongside a permission mode that would
+   * otherwise block — under a permissive mode the CLI writes without asking
+   * anyone, which is how the first run of V6 produced a false negative.
+   */
+  readonly permissionBroker?: boolean;
 }
+
+/**
+ * Modes under which a write waits for an answer.
+ *
+ * `plan` blocks outright rather than asking, so the broker has nothing to do
+ * there either — but leaving it in the set is harmless and keeps the rule
+ * "anything not permissive" easy to state.
+ */
+const BLOCKING_MODES: ReadonlySet<string> = new Set(['manual', 'plan']);
 
 export function buildCliArgs(invocation: CliInvocation, config: EngineConfig): string[] {
   const policy = config.modePolicies[invocation.mode];
@@ -43,6 +61,12 @@ export function buildCliArgs(invocation: CliInvocation, config: EngineConfig): s
     '--permission-mode',
     permissionMode,
   ];
+
+  // Only when the mode can actually block. Passing it under `acceptEdits` or
+  // `bypassPermissions` would advertise a review step that never happens.
+  if (invocation.permissionBroker === true && BLOCKING_MODES.has(permissionMode)) {
+    args.push('--permission-prompt-tool', 'stdio');
+  }
 
   const systemPromptAppend = [policy.systemPromptAppend, invocation.systemPromptAppend ?? '']
     .filter((part) => part.trim() !== '')

@@ -26,6 +26,13 @@ import {
 
 import { resolveAuthEnvironment } from './auth-env.js';
 import { buildCliArgs } from './cli-args.js';
+import {
+  buildPermissionError,
+  buildPermissionResponse,
+  parsePermissionRequest,
+  type PermissionDecision,
+  type PermissionRequest,
+} from './control-protocol.js';
 import { createUserInputLine } from './cli-protocol.js';
 import {
   type ClaudeEngine,
@@ -46,7 +53,19 @@ export interface CliClaudeEngineDeps {
   readonly logger?: ILogger;
   /** Read lazily so a settings change applies to the next run without a restart. */
   readonly getConfig: () => EngineConfig;
+  /**
+   * Decides each write the CLI asks about. The run is blocked until it answers.
+   *
+   * Absent means no review surface is available, and requests are answered with
+   * an error rather than a denial — see `#answerPermission`. `core` must not
+   * know what the surface is, so this is a plain function and the extension
+   * supplies one that reaches the sidebar.
+   */
+  readonly permissionBroker?: PermissionBroker;
 }
+
+/** Answers a permission request. Rejecting is reported to the CLI as an error. */
+export type PermissionBroker = (request: PermissionRequest) => Promise<PermissionDecision>;
 
 const EMPTY_USAGE = {
   inputTokens: 0,
@@ -122,6 +141,10 @@ export class CliClaudeEngine implements ClaudeEngine {
         ...(request.systemPromptAppend === undefined
           ? {}
           : { systemPromptAppend: request.systemPromptAppend }),
+        // Asking for the channel only when something can answer it. Requesting
+        // review with no reviewer would block every write on a prompt nobody
+        // ever sees.
+        permissionBroker: this.#deps.permissionBroker !== undefined,
       },
       config,
     );
@@ -351,6 +374,11 @@ class CliEngineRun implements EngineRun {
   }
 
   #handleLine(line: string): void {
+    const permission = parsePermissionRequest(line);
+    if (permission !== undefined) {
+      void this.#answerPermission(permission);
+      return;
+    }
     for (const event of mapCliLine(line)) {
       if (event.kind === 'init' && event.sessionId !== '') {
         this.#options.onSessionId(event.sessionId);
@@ -360,6 +388,46 @@ class CliEngineRun implements EngineRun {
         this.#resultEvent = event;
       }
       this.#queue.push(event);
+    }
+  }
+
+  /**
+   * Puts a write to the host and sends back the answer.
+   *
+   * The CLI is blocked until this replies, so every path must reply. A host
+   * with no broker, or one that throws, gets an `error` response rather than
+   * silence: an unanswered request stalls the run until the idle timeout, which
+   * looks to the user like the model has hung.
+   *
+   * Denial is deliberately not the failure default. Deny is the user's answer
+   * and the model is told so; an error says the question could not be asked.
+   * Conflating them would have the model explain that the user rejected an edit
+   * the user was never shown.
+   */
+  async #answerPermission(request: PermissionRequest): Promise<void> {
+    const { deps, logger } = this.#options;
+    const handle = this.#handle;
+    if (handle === undefined) {
+      return;
+    }
+
+    if (deps.permissionBroker === undefined) {
+      logger.warn('permission requested with no broker registered', {
+        tool: request.toolName,
+      });
+      handle.write(buildPermissionError(request.requestId, 'No permission handler is registered'));
+      return;
+    }
+
+    try {
+      const decision = await deps.permissionBroker(request);
+      handle.write(buildPermissionResponse(request.requestId, decision));
+      logger.debug('permission answered', {
+        tool: request.toolName,
+        behavior: decision.behavior,
+      });
+    } catch (error) {
+      handle.write(buildPermissionError(request.requestId, toMessage(error)));
     }
   }
 

@@ -162,6 +162,19 @@ export function asStringArray(value: unknown): string[] {
     : [];
 }
 
+/**
+ * A plain object, or undefined.
+ *
+ * Unlike the readers above this has no fallback: the permission channel needs
+ * to tell "absent" from "present but empty", because answering a request that
+ * was never properly formed is worse than letting it time out.
+ */
+export function asRecord(value: unknown): Record<string, unknown> | undefined {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+
 export function asRecordArray(value: unknown): Record<string, unknown>[] {
   return Array.isArray(value)
     ? value.filter(
