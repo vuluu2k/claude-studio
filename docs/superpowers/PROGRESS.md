@@ -179,7 +179,7 @@ and the mode picker first.
 - [x] Composer: review model, checkpoint restore, and the Review panel
 - [x] Planner pipeline: Analyze → Planning → Show Plan → User Confirm → Execute
 - [x] Plan confirmation drives the task queue's existing `waiting` state
-- [ ] Diff rendered through the VS Code diff editor, not a hand-rolled one
+- [x] Diff rendered through the VS Code diff editor, not a hand-rolled one
 - [x] Flip `MODE_BY_TASK_KIND`; change the rule in `CLAUDE.md` and below, deliberately
 - [x] Guard tests: unreviewed-write modes refuse without git; edits outside the
       workspace root are refused in both write paths;
@@ -200,7 +200,7 @@ and the mode picker first.
 - [x] Commit requires explicit user confirmation — enforced by the `confirmedByUser` type
 - [x] `packages/terminal` — output cap, Running/Completed/Failed/Cancelled, honest cancel
 - [x] `packages/timeline` — store with retention cap and stable sequence numbers
-- [ ] Progressive disclosure: Composer review first, then activity, then the rest
+- [x] Progressive disclosure: Composer review first, then activity, then the rest
 - [ ] **Milestone gate:** verify green, nothing commits or runs without consent
 
 ---
@@ -212,7 +212,8 @@ and the mode picker first.
 - [x] Multi-agent orchestration — `TaskQueue.concurrency` already schedules it; the
       unproven half was edit safety, now covered
 - [x] Concurrency above 1 proven safe — stale proposals are refused, order-independently
-- [ ] Performance pass: no extension-host blocking, lazy loading, caching
+- [x] Performance pass: activation does no blocking I/O; token deltas are coalesced
+      before crossing the webview boundary
 - [x] Disposal audit for the host-agnostic packages (timeline, terminal)
 - [ ] Playwright coverage for the webview
 - [ ] Packaging: `.vsix` builds and installs cleanly — **blocked upstream**, see

@@ -125,7 +125,13 @@ function createExecutor(
     });
   }
   return {
-    executor: new EngineTaskExecutor({ engine, broadcaster, planGate, logger: nullLogger }),
+    executor: new EngineTaskExecutor({
+      engine,
+      broadcaster,
+      planGate,
+      clock: new FakeClock(),
+      logger: nullLogger,
+    }),
     messages,
     planGate,
   };

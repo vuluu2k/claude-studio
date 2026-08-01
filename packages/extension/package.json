@@ -179,6 +179,11 @@
         "command": "claudeStudio.gitCommit",
         "title": "Commit with Claude",
         "category": "Claude"
+      },
+      {
+        "command": "claudeStudio.showProposedDiff",
+        "title": "Show Proposed Diff",
+        "category": "Claude"
       }
     ],
     "menus": {
@@ -229,6 +234,12 @@
       {
         "command": "claudeStudio.rejectInlineEdit",
         "key": "escape",
+        "when": "claudeStudio.inlineEditActive && editorTextFocus"
+      },
+      {
+        "command": "claudeStudio.showProposedDiff",
+        "key": "ctrl+k d",
+        "mac": "cmd+k d",
         "when": "claudeStudio.inlineEditActive && editorTextFocus"
       }
     ],

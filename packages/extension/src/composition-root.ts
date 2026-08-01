@@ -139,6 +139,7 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
           engine: resolver.get(Tokens.claudeEngine),
           broadcaster,
           planGate,
+          clock: resolver.get(Tokens.clock),
           logger: resolver.get(Tokens.logger),
         }),
         clock: resolver.get(Tokens.clock),

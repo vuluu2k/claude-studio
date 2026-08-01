@@ -19,11 +19,13 @@ import {
 import { DisposableStore, type ILogger } from '@claude-studio/shared';
 import * as vscode from 'vscode';
 
+import { registerDiffViewer } from './diff-viewer.js';
 import { collectProposedEdits } from './edit-collector.js';
 
 const INLINE_EDIT_COMMAND = 'claudeStudio.inlineEdit';
 const ACCEPT_COMMAND = 'claudeStudio.acceptInlineEdit';
 const REJECT_COMMAND = 'claudeStudio.rejectInlineEdit';
+const SHOW_DIFF_COMMAND = 'claudeStudio.showProposedDiff';
 /** Gates the Tab/Esc keybindings so they only bind while a proposal is showing. */
 const ACTIVE_CONTEXT_KEY = 'claudeStudio.inlineEditActive';
 
@@ -116,6 +118,8 @@ export function registerInlineEdit(deps: InlineEditDeps): vscode.Disposable {
   };
 
   const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+  const diffViewer = registerDiffViewer(logger);
+  store.add(diffViewer);
 
   const start = async (): Promise<void> => {
     const editor = vscode.window.activeTextEditor;
@@ -219,6 +223,19 @@ export function registerInlineEdit(deps: InlineEditDeps): vscode.Disposable {
     }
   };
 
+  // Decorations are the inline experience; this is for looking at the change
+  // properly, in the editor's own diff view.
+  const showDiff = async (): Promise<void> => {
+    const editor = vscode.window.activeTextEditor;
+    const proposed = session?.edits[0];
+    if (!editor || proposed === undefined) {
+      await vscode.window.showInformationMessage('There is no proposed change to show.');
+      return;
+    }
+    await diffViewer.show(proposed, editor.document.getText());
+  };
+
+  store.add(vscode.commands.registerCommand(SHOW_DIFF_COMMAND, () => void showDiff()));
   store.add(vscode.commands.registerCommand(INLINE_EDIT_COMMAND, () => void start()));
   store.add(vscode.commands.registerCommand(ACCEPT_COMMAND, () => void accept()));
   store.add(

@@ -12,8 +12,9 @@ import {
   type TaskExecutionContext,
   type TaskExecutionOutcome,
 } from '@claude-studio/core';
-import { type ILogger, type TaskKind, onAbort } from '@claude-studio/shared';
+import { type Clock, type ILogger, type TaskKind, onAbort } from '@claude-studio/shared';
 
+import { DeltaCoalescer } from './delta-coalescer.js';
 import { type PlanGate } from './plan-gate.js';
 
 import { type RunBroadcaster } from './run-broadcaster.js';
@@ -55,6 +56,8 @@ export interface EngineTaskExecutorDeps {
    * exercising different code.
    */
   readonly planGate: PlanGate;
+  /** Drives the delta-coalescing window. Injected so tests stay deterministic. */
+  readonly clock: Clock;
   readonly broadcaster: RunBroadcaster;
   readonly logger: ILogger;
 }
@@ -105,18 +108,26 @@ export class EngineTaskExecutor implements ITaskExecutor {
     });
 
     let plan = '';
+    const coalescer = new DeltaCoalescer({
+      clock: this.#deps.clock,
+      emit: (event) => {
+        broadcaster.publishEngineEvent(context.taskId, run.id, event);
+      },
+    });
     try {
       for await (const event of run.events) {
         if (event.kind === 'text') {
           plan += event.text;
         }
-        broadcaster.publishEngineEvent(context.taskId, run.id, event);
+        coalescer.push(event);
       }
+      coalescer.flush();
       const summary = await run.completed;
       if (summary.outcome !== 'success') {
         return false;
       }
     } finally {
+      coalescer.dispose();
       abortSubscription.dispose();
       broadcaster.releaseRun(run.id);
     }
@@ -150,10 +161,18 @@ export class EngineTaskExecutor implements ITaskExecutor {
       run.cancel();
     });
 
+    const coalescer = new DeltaCoalescer({
+      clock: this.#deps.clock,
+      emit: (event) => {
+        broadcaster.publishEngineEvent(context.taskId, run.id, event);
+      },
+    });
+
     try {
       for await (const event of run.events) {
-        broadcaster.publishEngineEvent(context.taskId, run.id, event);
+        coalescer.push(event);
       }
+      coalescer.flush();
       const summary = await run.completed;
       logger.debug('run finished', {
         taskId: context.taskId,
@@ -167,6 +186,7 @@ export class EngineTaskExecutor implements ITaskExecutor {
         ...(summary.errorMessage === undefined ? {} : { errorMessage: summary.errorMessage }),
       };
     } finally {
+      coalescer.dispose();
       abortSubscription.dispose();
       broadcaster.releaseRun(run.id);
     }

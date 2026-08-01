@@ -275,3 +275,23 @@ describe('review state', () => {
     expect(state.entries).toHaveLength(1);
   });
 });
+
+describe('progressive disclosure state', () => {
+  it('records the user choice, not just the active view', () => {
+    const state = reducer(initialState, { type: 'selectView', view: 'settings' });
+
+    expect(state.activeView).toBe('settings');
+    expect(state.userSelectedView).toBe('settings');
+  });
+
+  it('leaves the choice unset until the user makes one', () => {
+    expect(initialState.userSelectedView).toBeUndefined();
+  });
+
+  it('does not treat a host-driven view change as a user choice', () => {
+    const state = applyAll([{ type: 'host/viewChanged', view: 'tasks' }]);
+
+    expect(state.activeView).toBe('tasks');
+    expect(state.userSelectedView).toBeUndefined();
+  });
+});

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useReducer } from 'react';
 import { onHostMessage, postToHost, sendReady } from './bridge/vscode-api.js';
 import { ChatView } from './components/chat-view.js';
 import { ReviewView } from './components/review-view.js';
+import { preferredView } from './state/disclosure.js';
 import { RoadmapView } from './components/roadmap-view.js';
 import { SettingsView } from './components/settings-view.js';
 import { TasksView } from './components/tasks-view.js';
@@ -93,7 +94,15 @@ export function App(): JSX.Element {
   );
 
   function renderView(): JSX.Element {
-    switch (state.activeView) {
+    // Progressive disclosure: until the user picks a view, open on whatever
+    // most needs an answer. `userSelectedView` is what stops it choosing again.
+    switch (
+      preferredView({
+        reviewPending: state.review.filter((file) => file.decision === 'pending').length,
+        tasks: state.tasks,
+        ...(state.userSelectedView === undefined ? {} : { userSelected: state.userSelectedView }),
+      })
+    ) {
       case 'chat':
         return (
           <ChatView

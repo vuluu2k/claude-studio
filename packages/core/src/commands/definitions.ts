@@ -55,6 +55,7 @@ export const Commands = {
   showTimeline: defineCommand(COMMAND_IDS.showTimeline, 'Show Timeline'),
   showMcpServers: defineCommand(COMMAND_IDS.showMcpServers, 'Show MCP Servers'),
   gitCommit: defineCommand(COMMAND_IDS.gitCommit, 'Commit with Claude'),
+  showProposedDiff: defineCommand(COMMAND_IDS.showProposedDiff, 'Show Proposed Diff'),
 } as const;
 
 export const ALL_COMMANDS = Object.values(Commands);

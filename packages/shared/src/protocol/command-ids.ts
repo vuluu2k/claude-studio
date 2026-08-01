@@ -35,6 +35,7 @@ export const COMMAND_IDS = {
   showTimeline: `${COMMAND_ID_PREFIX}.showTimeline`,
   showMcpServers: `${COMMAND_ID_PREFIX}.showMcpServers`,
   gitCommit: `${COMMAND_ID_PREFIX}.gitCommit`,
+  showProposedDiff: `${COMMAND_ID_PREFIX}.showProposedDiff`,
 } as const;
 
 export type CommandKey = keyof typeof COMMAND_IDS;
