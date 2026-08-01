@@ -33,6 +33,7 @@ import { registerInlineEdit } from './edits/inline-edit.js';
 import { ActiveFileSource } from './context/sources/active-file-source.js';
 import { DiagnosticsSource } from './context/sources/diagnostics-source.js';
 import { GitDiffSource } from './context/sources/git-diff-source.js';
+import { MemorySource } from './context/sources/memory-source.js';
 import { OpenEditorsSource } from './context/sources/open-editors-source.js';
 import { SelectionSource } from './context/sources/selection-source.js';
 import { VsCodeEditorFacade } from './context/vscode-editor-facade.js';
@@ -140,6 +141,7 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
     new DiagnosticsSource(editorFacade),
     new OpenEditorsSource(editorFacade),
     new GitDiffSource(container.get(Tokens.processRunner), configuration.engine.cwd),
+    new MemorySource(vscode.workspace.workspaceFolders?.[0]?.uri, rootLogger),
   ];
   const contextEngine = new ContextEngine({
     sources: baseSources,

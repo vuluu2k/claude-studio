@@ -60,8 +60,11 @@ importers:
         specifier: workspace:*
         version: link:../core
       '@claude-studio/diff':
-        specifier: workspace:^
+        specifier: workspace:*
         version: link:../diff
+      '@claude-studio/memory':
+        specifier: workspace:^
+        version: link:../memory
       '@claude-studio/shared':
         specifier: workspace:*
         version: link:../shared
@@ -81,6 +84,15 @@ importers:
       vitest:
         specifier: ^2.1.8
         version: 2.1.9(@types/node@20.19.43)
+
+  packages/memory:
+    dependencies:
+      '@claude-studio/context':
+        specifier: workspace:*
+        version: link:../context
+      '@claude-studio/shared':
+        specifier: workspace:*
+        version: link:../shared
 
   packages/shared: {}
 

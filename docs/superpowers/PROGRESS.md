@@ -191,8 +191,8 @@ and the mode picker first.
 
 **Status: not started.** Plan written when Milestone 4 closes.
 
-- [ ] `packages/memory` — per-workspace coding style, framework, naming, testing strategy
-- [ ] Memory is sent with context automatically, and is budgeted like any other item
+- [x] `packages/memory` — per-workspace coding style, framework, naming, testing strategy
+- [x] Memory is sent with context automatically, and is budgeted like any other item
 - [ ] `packages/mcp` — provider interface and a view of connected servers
 - [ ] `packages/git` — branch, modified files, commit preview, AI commit message
 - [ ] Commit requires explicit user confirmation. No exceptions.

@@ -79,6 +79,7 @@ export default tseslint.config(
       'packages/core/**/*.ts',
       'packages/context/**/*.ts',
       'packages/diff/**/*.ts',
+      'packages/memory/**/*.ts',
     ],
     rules: {
       'no-restricted-imports': [
@@ -88,7 +89,7 @@ export default tseslint.config(
             {
               name: 'vscode',
               message:
-                'shared/, core/, context/ and diff/ must stay host-agnostic. Depend on an interface and let packages/extension supply the vscode-backed implementation.',
+                'shared/, core/, context/, diff/ and memory/ must stay host-agnostic. Depend on an interface and let packages/extension supply the vscode-backed implementation.',
             },
           ],
         },
