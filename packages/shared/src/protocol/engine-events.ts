@@ -35,6 +35,17 @@ export interface EngineTextEvent {
   readonly parentToolUseId?: string;
 }
 
+/**
+ * A token-level fragment of assistant text, from `--include-partial-messages`.
+ *
+ * Deltas are additive within a content block; the final `text` event for the
+ * same block carries the whole block and supersedes them.
+ */
+export interface EngineTextDeltaEvent {
+  readonly kind: 'text_delta';
+  readonly text: string;
+}
+
 export interface EngineThinkingEvent {
   readonly kind: 'thinking';
   readonly text: string;
@@ -112,6 +123,7 @@ export interface EngineStderrEvent {
 export type EngineEvent =
   | EngineInitEvent
   | EngineTextEvent
+  | EngineTextDeltaEvent
   | EngineThinkingEvent
   | EngineToolUseEvent
   | EngineToolResultEvent

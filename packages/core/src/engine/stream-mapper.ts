@@ -18,6 +18,7 @@ import {
   type CliAssistantLine,
   type CliContentBlock,
   type CliResultLine,
+  type CliStreamEventLine,
   type CliSystemHookLine,
   type CliSystemInitLine,
   type CliUserLine,
@@ -61,11 +62,27 @@ export function mapCliLine(line: string): EngineEvent[] {
       return mapUserLine(record as unknown as CliUserLine);
     case 'rate_limit_event':
       return mapRateLimitLine(record);
+    case 'stream_event':
+      return mapStreamEventLine(record as unknown as CliStreamEventLine);
     case 'result':
       return mapResultLine(record as unknown as CliResultLine);
     default:
       return [{ kind: 'raw', type, payload: parsed }];
   }
+}
+
+/**
+ * Partial-message chunks. Only text deltas become events: message_start,
+ * content_block_start and the rest carry no content the UI can render, and
+ * turning them into `raw` would flood the timeline with one entry per token.
+ */
+function mapStreamEventLine(line: CliStreamEventLine): EngineEvent[] {
+  const event = line.event;
+  if (event?.type !== 'content_block_delta' || event.delta?.type !== 'text_delta') {
+    return [];
+  }
+  const text = event.delta.text;
+  return text === undefined || text === '' ? [] : [{ kind: 'text_delta', text }];
 }
 
 function mapSystemLine(record: Record<string, unknown>): EngineEvent[] {

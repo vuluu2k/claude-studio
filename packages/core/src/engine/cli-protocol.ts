@@ -96,12 +96,29 @@ export interface CliResultLine {
   readonly api_error_status?: unknown;
 }
 
+/**
+ * Partial-message envelope from `--include-partial-messages`.
+ *
+ * Captured from CLI 2.1.220, not written from memory:
+ * {"type":"stream_event","event":{"type":"content_block_delta","index":0,
+ *  "delta":{"type":"text_delta","text":"1"}},...}
+ */
+export interface CliStreamEventLine {
+  readonly type: 'stream_event';
+  readonly event?: {
+    readonly type?: string;
+    readonly index?: number;
+    readonly delta?: { readonly type?: string; readonly text?: string };
+  };
+}
+
 export type CliStreamLine =
   | CliSystemInitLine
   | CliSystemHookLine
   | CliAssistantLine
   | CliUserLine
   | CliRateLimitLine
+  | CliStreamEventLine
   | CliResultLine;
 
 /* ------------------------------------------------------------------ */

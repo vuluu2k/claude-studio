@@ -75,6 +75,10 @@ export function buildCliArgs(invocation: CliInvocation, config: EngineConfig): s
     args.push('--include-hook-events');
   }
 
+  if (config.includePartialMessages) {
+    args.push('--include-partial-messages');
+  }
+
   return args;
 }
 

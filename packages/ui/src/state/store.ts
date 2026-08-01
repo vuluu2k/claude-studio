@@ -24,6 +24,12 @@ export interface TimelineEntry {
   /** Tool name for tool_use entries, so the UI can label them. */
   readonly toolName?: string;
   readonly isError?: boolean;
+  /**
+   * Set while an entry is being built from token deltas. The final `text` event
+   * for the same block carries the whole block, so it must replace what the
+   * deltas accumulated rather than append to it.
+   */
+  readonly streaming?: boolean;
 }
 
 export interface UiState {
@@ -154,14 +160,29 @@ function applyEngineEvent(
   switch (event.kind) {
     case 'text': {
       const last = state.entries.at(-1);
-      // Coalesce consecutive assistant text from the same task.
       if (last?.kind === 'text' && last.taskId === taskId) {
+        // A streamed entry already holds this block token by token; the final
+        // event repeats it whole, so replace rather than append or it doubles.
+        const text = last.streaming === true ? event.text : last.text + event.text;
+        return {
+          ...state,
+          entries: [...state.entries.slice(0, -1), { ...last, text, streaming: false }],
+        };
+      }
+      return append({ kind: 'text', text: event.text });
+    }
+
+    case 'text_delta': {
+      const last = state.entries.at(-1);
+      // Deltas coalesce into one entry so the UI renders a growing paragraph
+      // rather than one entry per token.
+      if (last?.kind === 'text' && last.taskId === taskId && last.streaming === true) {
         return {
           ...state,
           entries: [...state.entries.slice(0, -1), { ...last, text: last.text + event.text }],
         };
       }
-      return append({ kind: 'text', text: event.text });
+      return append({ kind: 'text', text: event.text, streaming: true });
     }
 
     case 'thinking':

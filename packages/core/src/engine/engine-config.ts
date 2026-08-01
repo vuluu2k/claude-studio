@@ -81,6 +81,8 @@ export interface EngineConfig {
   readonly strictMcpConfig: boolean;
   /** Include hook lifecycle events; useful for the Timeline, noisy otherwise. */
   readonly includeHookEvents: boolean;
+  /** Stream assistant text token by token instead of one block per turn. */
+  readonly includePartialMessages: boolean;
   readonly modePolicies: Readonly<Record<EngineMode, EngineModePolicy>>;
 }
 
@@ -93,6 +95,7 @@ export const DEFAULT_ENGINE_CONFIG: Omit<EngineConfig, 'cwd'> = {
   eventBufferCapacity: 20_000,
   strictMcpConfig: false,
   includeHookEvents: false,
+  includePartialMessages: true,
   modePolicies: DEFAULT_MODE_POLICIES,
 };
 

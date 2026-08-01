@@ -9,9 +9,9 @@ export default tseslint.config(
       '**/out/**',
       '**/node_modules/**',
       '**/*.tsbuildinfo',
-      // Real-CLI probes. Instruments, not shipped code — they run by hand
-      // against `claude` and are never imported by a package.
-      'scripts/probes/**',
+      // Real-CLI instruments: probes and the smoke test. Not shipped code —
+      // they run by hand against `claude` and no package imports them.
+      'scripts/**',
     ],
   },
   js.configs.recommended,

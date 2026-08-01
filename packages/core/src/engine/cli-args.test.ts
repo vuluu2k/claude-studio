@@ -106,3 +106,20 @@ describe('buildCliArgs', () => {
     expect(on).toContain('--include-hook-events');
   });
 });
+
+describe('partial messages', () => {
+  it('asks for partial messages when the config enables it', () => {
+    const args = buildCliArgs({ mode: 'plan' }, createEngineConfig('/repo'));
+
+    expect(args).toContain('--include-partial-messages');
+  });
+
+  it('omits the flag when the config disables it', () => {
+    const args = buildCliArgs(
+      { mode: 'plan' },
+      createEngineConfig('/repo', { includePartialMessages: false }),
+    );
+
+    expect(args).not.toContain('--include-partial-messages');
+  });
+});

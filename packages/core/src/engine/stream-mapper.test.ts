@@ -252,3 +252,39 @@ describe('mapCliLine — other line types', () => {
     expect(mapCliLine('42')[0]).toMatchObject({ kind: 'malformed', reason: 'not a JSON object' });
   });
 });
+
+describe('stream_event lines', () => {
+  // Captured verbatim from CLI 2.1.220 with --include-partial-messages.
+  const DELTA_LINE = JSON.stringify({
+    type: 'stream_event',
+    event: { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: '1' } },
+    session_id: 'd6cc743b-e5de-43e5-ae84-81f3442cdbcf',
+    parent_tool_use_id: null,
+    uuid: '29729876-aafd-475c-b12a-bcae39c88d1d',
+  });
+
+  it('maps a content_block_delta stream event to a text delta', () => {
+    expect(mapCliLine(DELTA_LINE)).toEqual([{ kind: 'text_delta', text: '1' }]);
+  });
+
+  it('ignores stream events that are not text deltas', () => {
+    expect(
+      mapCliLine(JSON.stringify({ type: 'stream_event', event: { type: 'message_start' } })),
+    ).toEqual([]);
+  });
+
+  it('ignores content_block_start, which carries an empty text block', () => {
+    expect(
+      mapCliLine(
+        JSON.stringify({
+          type: 'stream_event',
+          event: {
+            type: 'content_block_start',
+            index: 0,
+            content_block: { type: 'text', text: '' },
+          },
+        }),
+      ),
+    ).toEqual([]);
+  });
+});

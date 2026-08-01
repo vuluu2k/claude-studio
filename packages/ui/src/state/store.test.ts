@@ -188,3 +188,44 @@ describe('summariseToolInput', () => {
     expect(summariseToolInput('Task', null)).toBe('Task');
   });
 });
+
+describe('token streaming', () => {
+  it('coalesces deltas into one growing entry rather than one per token', () => {
+    const state = applyAll([
+      engineEvent({ kind: 'text_delta', text: 'Hel' }, 1),
+      engineEvent({ kind: 'text_delta', text: 'lo' }, 2),
+    ]);
+
+    expect(state.entries).toHaveLength(1);
+    expect(state.entries[0]?.text).toBe('Hello');
+  });
+
+  it('does not duplicate text when a final text event follows its deltas', () => {
+    const state = applyAll([
+      engineEvent({ kind: 'text_delta', text: 'Hel' }, 1),
+      engineEvent({ kind: 'text_delta', text: 'lo' }, 2),
+      engineEvent({ kind: 'text', text: 'Hello' }, 3),
+    ]);
+
+    expect(state.entries).toHaveLength(1);
+    expect(state.entries[0]?.text).toBe('Hello');
+  });
+
+  it('still coalesces two unstreamed text events, as before', () => {
+    const state = applyAll([
+      engineEvent({ kind: 'text', text: 'Hello ' }, 1),
+      engineEvent({ kind: 'text', text: 'world' }, 2),
+    ]);
+
+    expect(state.entries[0]?.text).toBe('Hello world');
+  });
+
+  it('starts a new entry when deltas arrive for a different task', () => {
+    const state = applyAll([
+      engineEvent({ kind: 'text_delta', text: 'a' }, 1, 'task_1'),
+      engineEvent({ kind: 'text_delta', text: 'b' }, 2, 'task_2'),
+    ]);
+
+    expect(state.entries).toHaveLength(2);
+  });
+});
