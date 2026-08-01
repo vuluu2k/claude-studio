@@ -6,7 +6,7 @@
   "publisher": "claude-studio",
   "private": true,
   "license": "MIT",
-  "//type": "Source is ESM so it can import the workspace packages. The bundle is emitted as dist/extension.cjs \u2014 the .cjs extension forces CommonJS at load time, which is what the VS Code extension host requires.",
+  "//type": "Source is ESM so it can import the workspace packages. The bundle is emitted as dist/extension.cjs — the .cjs extension forces CommonJS at load time, which is what the VS Code extension host requires.",
   "type": "module",
   "engines": {
     "vscode": "^1.90.0",
@@ -241,6 +241,7 @@
   "dependencies": {
     "@claude-studio/context": "workspace:*",
     "@claude-studio/core": "workspace:*",
+    "@claude-studio/diff": "workspace:*",
     "@claude-studio/shared": "workspace:*"
   },
   "devDependencies": {

@@ -59,6 +59,9 @@ importers:
       '@claude-studio/core':
         specifier: workspace:*
         version: link:../core
+      '@claude-studio/diff':
+        specifier: workspace:^
+        version: link:../diff
       '@claude-studio/shared':
         specifier: workspace:*
         version: link:../shared
