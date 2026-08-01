@@ -29,6 +29,7 @@ import {
 import * as vscode from 'vscode';
 
 import { registerChatParticipant } from './chat/participant.js';
+import { registerInlineEdit } from './edits/inline-edit.js';
 import { ActiveFileSource } from './context/sources/active-file-source.js';
 import { DiagnosticsSource } from './context/sources/diagnostics-source.js';
 import { GitDiffSource } from './context/sources/git-diff-source.js';
@@ -163,6 +164,10 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
       engine: container.get(Tokens.claudeEngine),
       baseSources,
       clock: systemClock,
+      logger: rootLogger,
+    }),
+    registerInlineEdit({
+      engine: container.get(Tokens.claudeEngine),
       logger: rootLogger,
     }),
     registerModeStatusBar({

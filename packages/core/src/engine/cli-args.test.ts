@@ -32,10 +32,20 @@ describe('buildCliArgs', () => {
     );
   });
 
-  it('runs write modes under acceptEdits', () => {
+  it('runs edit under manual, so the host reviews before anything lands', () => {
+    // Mechanism (iv): the CLI announces the edit and its write is refused, so
+    // Cmd+K can render the diff and apply it only on accept. Milestone 1 had
+    // this as acceptEdits, from before spike V1 established how the CLI
+    // actually behaves.
     expect(valueAfter(buildCliArgs({ mode: 'edit' }, config()), '--permission-mode')).toBe(
-      'acceptEdits',
+      'manual',
     );
+  });
+
+  it('runs execute under acceptEdits, which is Composer mechanism (ii)', () => {
+    // Multi-file agentic work cannot use mechanism (iv): the model is told each
+    // edit failed and stops making progress. Composer lets the writes land and
+    // reviews against a checkpoint instead.
     expect(valueAfter(buildCliArgs({ mode: 'execute' }, config()), '--permission-mode')).toBe(
       'acceptEdits',
     );
@@ -121,5 +131,27 @@ describe('partial messages', () => {
     );
 
     expect(args).not.toContain('--include-partial-messages');
+  });
+});
+
+describe('mechanism (iv) invariants', () => {
+  it('runs edit mode under manual so the CLI cannot write unseen', () => {
+    const args = buildCliArgs({ mode: 'edit' }, createEngineConfig('/repo'));
+
+    expect(args).toContain('--permission-mode');
+    expect(args[args.indexOf('--permission-mode') + 1]).toBe('manual');
+  });
+
+  it('never runs edit mode under dontAsk, which invites tool workarounds', () => {
+    const args = buildCliArgs({ mode: 'edit' }, createEngineConfig('/repo'));
+
+    expect(args).not.toContain('dontAsk');
+  });
+
+  it('keeps plan and review read-only', () => {
+    for (const mode of ['plan', 'review'] as const) {
+      const args = buildCliArgs({ mode }, createEngineConfig('/repo'));
+      expect(args[args.indexOf('--permission-mode') + 1]).toBe('plan');
+    }
   });
 });

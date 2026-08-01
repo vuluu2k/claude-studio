@@ -51,7 +51,15 @@ export const DEFAULT_MODE_POLICIES: Readonly<Record<EngineMode, EngineModePolicy
       'You are running inside Claude Studio in REVIEW mode. Read and critique the code. Do not modify any file.',
   },
   edit: {
-    permissionMode: 'acceptEdits',
+    // `manual`, not `acceptEdits`. This is what makes mechanism (iv) work: the
+    // CLI announces the edit as a tool_use block and its own write is refused,
+    // so the host can render the diff and apply it only once the user accepts.
+    // `acceptEdits` would let the write land before anyone saw it.
+    //
+    // Not `dontAsk` either. Spike V4 found its refusal tells the model it "may
+    // attempt to accomplish this action using other tools", which invites it to
+    // write through Bash and past an interceptor watching the edit path.
+    permissionMode: 'manual',
     systemPromptAppend:
       'You are running inside Claude Studio in EDIT mode. Apply the requested change. Every edit is surfaced to the user for review before it is kept.',
   },

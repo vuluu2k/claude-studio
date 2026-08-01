@@ -27,6 +27,11 @@ export const COMMAND_IDS = {
   explainError: `${COMMAND_ID_PREFIX}.explainError`,
   showView: `${COMMAND_ID_PREFIX}.showView`,
   openSettings: `${COMMAND_ID_PREFIX}.openSettings`,
+  // Cmd+K. Accept and discard are keyboard-only — the manifest hides them from
+  // the palette, where they would offer an action with nothing to act on.
+  inlineEdit: `${COMMAND_ID_PREFIX}.inlineEdit`,
+  acceptInlineEdit: `${COMMAND_ID_PREFIX}.acceptInlineEdit`,
+  rejectInlineEdit: `${COMMAND_ID_PREFIX}.rejectInlineEdit`,
 } as const;
 
 export type CommandKey = keyof typeof COMMAND_IDS;

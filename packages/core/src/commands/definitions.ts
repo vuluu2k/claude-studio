@@ -49,6 +49,9 @@ export const Commands = {
   explainError: defineCommand<PromptPayload>(COMMAND_IDS.explainError, 'Explain Error'),
   showView: defineCommand<ShowViewPayload>(COMMAND_IDS.showView, 'Show View'),
   openSettings: defineCommand(COMMAND_IDS.openSettings, 'Open Settings'),
+  inlineEdit: defineCommand(COMMAND_IDS.inlineEdit, 'Inline Edit'),
+  acceptInlineEdit: defineCommand(COMMAND_IDS.acceptInlineEdit, 'Accept Inline Edit'),
+  rejectInlineEdit: defineCommand(COMMAND_IDS.rejectInlineEdit, 'Discard Inline Edit'),
 } as const;
 
 export const ALL_COMMANDS = Object.values(Commands);

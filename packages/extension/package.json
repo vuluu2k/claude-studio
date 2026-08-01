@@ -6,7 +6,7 @@
   "publisher": "claude-studio",
   "private": true,
   "license": "MIT",
-  "//type": "Source is ESM so it can import the workspace packages. The bundle is emitted as dist/extension.cjs — the .cjs extension forces CommonJS at load time, which is what the VS Code extension host requires.",
+  "//type": "Source is ESM so it can import the workspace packages. The bundle is emitted as dist/extension.cjs \u2014 the .cjs extension forces CommonJS at load time, which is what the VS Code extension host requires.",
   "type": "module",
   "engines": {
     "vscode": "^1.90.0",
@@ -149,12 +149,35 @@
         "command": "claudeStudio.openSettings",
         "title": "Open Settings",
         "category": "Claude"
+      },
+      {
+        "command": "claudeStudio.inlineEdit",
+        "title": "Inline Edit",
+        "category": "Claude"
+      },
+      {
+        "command": "claudeStudio.acceptInlineEdit",
+        "title": "Accept Inline Edit",
+        "category": "Claude"
+      },
+      {
+        "command": "claudeStudio.rejectInlineEdit",
+        "title": "Discard Inline Edit",
+        "category": "Claude"
       }
     ],
     "menus": {
       "commandPalette": [
         {
           "command": "claudeStudio.showView",
+          "when": "false"
+        },
+        {
+          "command": "claudeStudio.acceptInlineEdit",
+          "when": "false"
+        },
+        {
+          "command": "claudeStudio.rejectInlineEdit",
           "when": "false"
         }
       ]
@@ -176,6 +199,22 @@
         "command": "claudeStudio.cancel",
         "key": "ctrl+alt+escape",
         "mac": "cmd+alt+escape"
+      },
+      {
+        "command": "claudeStudio.inlineEdit",
+        "key": "ctrl+k",
+        "mac": "cmd+k",
+        "when": "editorTextFocus"
+      },
+      {
+        "command": "claudeStudio.acceptInlineEdit",
+        "key": "tab",
+        "when": "claudeStudio.inlineEditActive && editorTextFocus"
+      },
+      {
+        "command": "claudeStudio.rejectInlineEdit",
+        "key": "escape",
+        "when": "claudeStudio.inlineEditActive && editorTextFocus"
       }
     ],
     "configuration": {
