@@ -114,7 +114,7 @@ Cursor interaction layer. Its outlines are preserved at the bottom of the contex
   - [ ] V3 — chat participant registration and the real `engines.vscode` floor _(needs a human at F5)_
   - [x] V4 — mode behaviour table; `manual` must back Cmd+K, and the interceptor must watch `Write` too
 - [x] Task 1 — `packages/context`: types, `IContextSource`, token estimation
-- [ ] Task 2 — `packages/context`: ranking (pure, table-driven weights)
+- [x] Task 2 — `packages/context`: ranking (pure, table-driven weights)
 - [ ] Task 3 — `packages/context`: budget enforcement and rendering
 - [ ] Task 4 — `ContextEngine` orchestrator with source timeout isolation
 - [ ] Task 5 — Real sources in `extension`: active file, selection, diagnostics, open editors
