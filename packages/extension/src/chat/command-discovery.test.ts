@@ -47,14 +47,34 @@ describe('discoverCommands', () => {
     expect(found.map((command) => command.name)).toEqual(['a']);
   });
 
-  it('keeps a command whose file has no frontmatter', async () => {
+  it('describes a bare command by its own first line', async () => {
     // Plenty of real commands are a bare prompt. Dropping them would hide
-    // working commands because they lacked an optional header.
-    const fs = fakeFs({ '/r': ['bare.md'] }, { '/r/bare.md': 'Just a prompt.' });
+    // working commands because they lacked an optional header, and labelling
+    // them "user command" described every one of them identically.
+    const fs = fakeFs({ '/r': ['bare.md'] }, { '/r/bare.md': 'Clean up stale branches.' });
 
     const found = await discoverCommands(fs, [{ path: '/r', source: 'user' }]);
 
     expect(found[0]?.name).toBe('bare');
+    expect(found[0]?.description).toBe('Clean up stale branches.');
+  });
+
+  it('carries the argument hint through to the menu', async () => {
+    const fs = fakeFs(
+      { '/r': ['deploy.md'] },
+      { '/r/deploy.md': '---\ndescription: Deploy\nargument-hint: [env] [--force]\n---\n' },
+    );
+
+    const found = await discoverCommands(fs, [{ path: '/r', source: 'user' }]);
+
+    expect(found[0]?.argumentHint).toBe('[env] [--force]');
+  });
+
+  it('falls back to naming the source only when the file says nothing at all', async () => {
+    const fs = fakeFs({ '/r': ['empty.md'] }, { '/r/empty.md': '' });
+
+    const found = await discoverCommands(fs, [{ path: '/r', source: 'user' }]);
+
     expect(found[0]?.description).toBe('user command');
   });
 

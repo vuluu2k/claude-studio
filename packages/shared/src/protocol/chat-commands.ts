@@ -52,6 +52,15 @@ export interface ComposerCommand {
   readonly name: string;
   readonly description: string;
   readonly source: CommandSource;
+  /**
+   * Arguments the command expects, e.g. `[pr-number] [priority]`.
+   *
+   * Absent for commands that take none. Claude Code's own command-development
+   * guidance calls this field's purpose autocomplete, and this menu is where
+   * that lands: without it, a command needing three arguments is drawn exactly
+   * like one needing none.
+   */
+  readonly argumentHint?: string;
 }
 
 /** Heading for a group of commands, keyed by source. */

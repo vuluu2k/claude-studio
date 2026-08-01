@@ -18,6 +18,8 @@ export interface MenuItem {
   readonly detail?: string;
   /** Heading to show above this item when it differs from the one before. */
   readonly group?: string;
+  /** Argument shape, drawn after the name in the way a shell usage line reads. */
+  readonly hint?: string;
 }
 
 export function ComposerMenu({
@@ -62,6 +64,9 @@ export function ComposerMenu({
               }}
             >
               <span className="composer-menu__value">{item.value}</span>
+              {item.hint === undefined || item.hint === '' ? null : (
+                <span className="composer-menu__hint">{item.hint}</span>
+              )}
               {item.detail === undefined || item.detail === '' ? null : (
                 <span className="composer-menu__detail">{item.detail}</span>
               )}

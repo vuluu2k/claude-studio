@@ -482,6 +482,17 @@ body {
   color: var(--vscode-list-activeSelectionForeground);
 }
 
+/* Sits with the name, not with the description: `[env] [--force]` is part of
+   how the command is typed, and reads as noise anywhere else. */
+.composer-menu__hint {
+  flex: 0 0 auto;
+  color: var(--cs-muted);
+  font-family: var(--vscode-editor-font-family);
+  font-size: 0.82em;
+  opacity: 0.85;
+  white-space: nowrap;
+}
+
 .composer-menu__detail {
   flex: 1;
   min-width: 0;
@@ -490,6 +501,10 @@ body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.composer-menu__item.is-active .composer-menu__hint {
+  color: inherit;
 }
 
 .composer-menu__item.is-active .composer-menu__detail {

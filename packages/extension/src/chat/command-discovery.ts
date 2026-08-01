@@ -10,7 +10,8 @@
 
 import {
   commandNameFor,
-  parseCommandDescription,
+  firstPromptLine,
+  parseCommandMetadata,
   type DiscoveredCommand,
   type CommandSource,
 } from './command-catalogue.js';
@@ -70,19 +71,21 @@ export async function discoverCommandsIn(
   const files = await walk(fs, root.path, '', 0);
   const commands: DiscoveredCommand[] = [];
   for (const file of files) {
-    let description: string | undefined;
+    let text = '';
     try {
-      description = parseCommandDescription(await fs.readFile(`${root.path}/${file}`));
+      text = await fs.readFile(`${root.path}/${file}`);
     } catch {
-      description = undefined;
+      // Unreadable, but it still exists and the CLI will still run it. Listing
+      // it without a description beats pretending it is not there.
+      text = '';
     }
+    const metadata = parseCommandMetadata(text);
+    const description = metadata.description ?? firstPromptLine(text);
     commands.push({
       name: commandNameFor(file, root.namespace),
-      // Without frontmatter there is nothing true to say about the command, and
-      // inventing a summary from the filename would be worse than saying where
-      // it came from.
       description: description ?? `${root.source} command`,
       source: root.source,
+      ...(metadata.argumentHint === undefined ? {} : { argumentHint: metadata.argumentHint }),
     });
   }
   return commands;

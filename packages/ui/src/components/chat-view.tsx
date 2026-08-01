@@ -92,6 +92,7 @@ export function ChatView({
           value: command.name,
           detail: command.description,
           group: COMMAND_SOURCE_LABELS[command.source],
+          ...(command.argumentHint === undefined ? {} : { hint: command.argumentHint }),
         }))
       : trigger.kind === 'file'
         ? fileResults.slice(0, 12).map((path) => ({ value: path }))

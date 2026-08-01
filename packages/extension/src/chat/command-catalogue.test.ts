@@ -2,37 +2,79 @@ import { describe, expect, it } from 'vitest';
 
 import {
   commandNameFor,
+  firstPromptLine,
   mergeCommands,
-  parseCommandDescription,
+  parseCommandMetadata,
   studioCommands,
   type DiscoveredCommand,
 } from './command-catalogue.js';
 
-describe('parseCommandDescription', () => {
+describe('parseCommandMetadata', () => {
   it('reads the description out of frontmatter', () => {
-    expect(parseCommandDescription('---\nname: x\ndescription: Ship it\n---\n\nBody')).toBe(
-      'Ship it',
-    );
+    expect(
+      parseCommandMetadata('---\nname: x\ndescription: Ship it\n---\n\nBody').description,
+    ).toBe('Ship it');
   });
 
   it('strips quotes, which are optional in YAML and used inconsistently', () => {
-    expect(parseCommandDescription('---\ndescription: "Ship it"\n---\n')).toBe('Ship it');
-    expect(parseCommandDescription("---\ndescription: 'Ship it'\n---\n")).toBe('Ship it');
+    // Both forms appear across the shipped plugins.
+    expect(parseCommandMetadata('---\ndescription: "Ship it"\n---\n').description).toBe('Ship it');
+    expect(parseCommandMetadata("---\ndescription: 'Ship it'\n---\n").description).toBe('Ship it');
   });
 
-  it('returns undefined when there is no frontmatter at all', () => {
-    expect(parseCommandDescription('# Just a heading\n')).toBeUndefined();
+  it('reads argument-hint, the field meant for exactly this menu', () => {
+    const parsed = parseCommandMetadata(
+      '---\ndescription: Review\nargument-hint: [pr-number] [priority]\n---\n',
+    );
+
+    expect(parsed.argumentHint).toBe('[pr-number] [priority]');
   });
 
-  it('returns undefined when frontmatter is never closed', () => {
+  it('leaves argumentHint absent when the command takes no arguments', () => {
+    expect(parseCommandMetadata('---\ndescription: Ship it\n---\n').argumentHint).toBeUndefined();
+  });
+
+  it('finds nothing when there is no frontmatter at all', () => {
+    expect(parseCommandMetadata('# Just a heading\n')).toEqual({});
+  });
+
+  it('finds nothing when frontmatter is never closed', () => {
     // A truncated file must not make the rest of the document look like keys.
-    expect(parseCommandDescription('---\ndescription: Ship it\n')).toBeUndefined();
+    expect(parseCommandMetadata('---\ndescription: Ship it\n')).toEqual({});
   });
 
   it('ignores a description that appears in the body', () => {
-    expect(
-      parseCommandDescription('---\nname: x\n---\ndescription: not this one\n'),
-    ).toBeUndefined();
+    expect(parseCommandMetadata('---\nname: x\n---\ndescription: not this one\n')).toEqual({});
+  });
+});
+
+describe('firstPromptLine', () => {
+  it('summarises a bare command from its own first line', () => {
+    // What the CLI itself falls back to, and far better than naming the source.
+    expect(firstPromptLine('Review this code for security issues.\n\nMore.')).toBe(
+      'Review this code for security issues.',
+    );
+  });
+
+  it('skips the frontmatter block', () => {
+    expect(firstPromptLine('---\nname: x\n---\n\nDo the thing.\n')).toBe('Do the thing.');
+  });
+
+  it('skips a leading heading, which is structure rather than summary', () => {
+    expect(firstPromptLine('## Your Task\n\nClean up stale branches.\n')).toBe(
+      'Clean up stale branches.',
+    );
+  });
+
+  it('truncates a long opening line rather than flooding the row', () => {
+    const line = firstPromptLine('x'.repeat(400));
+
+    expect(line).toHaveLength(118);
+    expect(line?.endsWith('…')).toBe(true);
+  });
+
+  it('returns undefined for an empty file', () => {
+    expect(firstPromptLine('')).toBeUndefined();
   });
 });
 
@@ -42,6 +84,13 @@ describe('commandNameFor', () => {
   });
 
   it('namespaces a subdirectory with a colon, as the CLI does', () => {
+    // Measured, and it contradicts Claude Code's own command-development skill,
+    // which says `git/commit.md` is invoked as `/commit` with `(project:git)`
+    // only a label. Against CLI 2.1.220 a probe using a marker string got:
+    //   /toplevel          -> ran
+    //   /marker            -> "Unknown command: /marker"
+    //   /probegroup:marker -> ran
+    // The prefix is part of the name. Do not "fix" this to match the doc.
     expect(commandNameFor('git/commit.md')).toBe('git:commit');
   });
 

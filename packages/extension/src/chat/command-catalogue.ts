@@ -24,6 +24,8 @@ export interface DiscoveredCommand {
   readonly name: string;
   readonly description: string;
   readonly source: CommandSource;
+  /** Shown after the name, e.g. `/deploy [env] [--force]`. */
+  readonly argumentHint?: string;
 }
 
 /**
@@ -46,24 +48,62 @@ export interface BuiltinCommand {
 const SOURCE_ORDER: readonly CommandSource[] = COMMAND_SOURCES;
 
 /**
- * Pulls `description:` out of YAML frontmatter.
+ * What a command file says about itself.
  *
  * Deliberately not a YAML parser. Command frontmatter is a handful of scalar
- * keys, and a dependency that can evaluate tags is a poor trade for reading one
- * string out of a file the user did not necessarily write.
+ * keys, and a dependency that can evaluate tags is a poor trade for reading two
+ * strings out of a file the user did not necessarily write.
  */
-export function parseCommandDescription(text: string): string | undefined {
+export interface CommandMetadata {
+  readonly description?: string;
+  /**
+   * The arguments the command expects, e.g. `[pr-number] [priority]`.
+   *
+   * Claude Code's own command-development skill describes this field as being
+   * "for autocomplete", which is exactly this menu. Without it a command that
+   * needs arguments looks identical to one that does not.
+   */
+  readonly argumentHint?: string;
+}
+
+/** Frontmatter keys are quoted inconsistently in practice; both forms appear. */
+function scalar(block: string, key: string): string | undefined {
+  const match = new RegExp(`^${key}:\\s*(.+?)\\s*$`, 'm').exec(block);
+  return match?.[1]?.replace(/^["']|["']$/g, '');
+}
+
+export function parseCommandMetadata(text: string): CommandMetadata {
   if (!text.startsWith('---')) {
-    return undefined;
+    return {};
   }
   const end = text.indexOf('\n---', 3);
   if (end === -1) {
-    return undefined;
+    return {};
   }
-  for (const line of text.slice(3, end).split('\n')) {
-    const match = /^description:\s*(.+?)\s*$/.exec(line);
-    if (match?.[1] !== undefined) {
-      return match[1].replace(/^["']|["']$/g, '');
+  const block = text.slice(3, end);
+  const description = scalar(block, 'description');
+  const argumentHint = scalar(block, 'argument-hint');
+  return {
+    ...(description === undefined ? {} : { description }),
+    ...(argumentHint === undefined ? {} : { argumentHint }),
+  };
+}
+
+/**
+ * The description to show when frontmatter has none.
+ *
+ * Claude Code falls back to the first line of the prompt, which is far more
+ * useful than a label naming the source — plenty of real commands are a bare
+ * prompt with no frontmatter at all, and "user command" told you nothing about
+ * any of them.
+ */
+export function firstPromptLine(text: string): string | undefined {
+  const body = text.startsWith('---') ? text.slice(text.indexOf('\n---', 3) + 4) : text;
+  for (const line of body.split('\n')) {
+    const trimmed = line.trim();
+    // Skip a leading markdown heading: "## Your Task" is structure, not summary.
+    if (trimmed !== '' && !trimmed.startsWith('#')) {
+      return trimmed.length > 120 ? `${trimmed.slice(0, 117)}…` : trimmed;
     }
   }
   return undefined;
