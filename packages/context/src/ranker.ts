@@ -19,6 +19,11 @@ export interface RankedItem {
  * the question.
  */
 export const DEFAULT_KIND_WEIGHTS: Readonly<Record<ContextKind, number>> = {
+  // Double the next-highest weight, which buys a stateable guarantee: a
+  // reference keeps priority over a full-confidence selection unless its own
+  // confidence falls below half. The user's explicit choice should not be
+  // displaced by a guess just because the file was hard to read.
+  reference: 2.0,
   selection: 1.0,
   memory: 0.9,
   'active-file': 0.8,

@@ -112,10 +112,10 @@ export const CONTEXT_KINDS = [
 In `packages/context/src/ranker.ts`, add to `DEFAULT_KIND_WEIGHTS`:
 
 ```ts
-  reference: 1.2,
+  reference: 2.0,
 ```
 
-`1.2` rather than `1.0` so a reference at 0.8 confidence still beats a selection at full confidence — the user's explicit choice wins even when the source is unsure it read the file correctly.
+`2.0` — double the next-highest weight. That buys a guarantee that can be stated and tested: a reference keeps priority over a full-confidence selection unless its own confidence falls below half. (An earlier draft said `1.2`, claiming it beat a selection at 0.8 confidence. It does not: `0.8 x 1.2 = 0.96 < 1.0`. The test caught it.)
 
 In `packages/context/src/render.ts`, add to `KIND_HEADINGS` and to `FENCED_KINDS`:
 

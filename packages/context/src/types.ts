@@ -6,6 +6,9 @@
  */
 
 export const CONTEXT_KINDS = [
+  // What the user explicitly attached. Ranked above everything the machine
+  // merely noticed — an @-mention is a statement of intent, not a guess.
+  'reference',
   'selection',
   'active-file',
   'diagnostics',

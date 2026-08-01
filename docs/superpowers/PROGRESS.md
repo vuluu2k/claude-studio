@@ -133,11 +133,13 @@ against the real CLI rather than assumed.
 
 ## Milestone 3 — Cursor surfaces
 
-**Status: not started.** Plan written when Milestone 2 closes.
+**Status: in progress.** Plan:
+[`plans/2026-08-01-milestone-3-cursor-surfaces.md`](./plans/2026-08-01-milestone-3-cursor-surfaces.md)
 
 Entirely read-only. No hard rule changes in this milestone.
 
 - [ ] Chat participant via `vscode.chat.createChatParticipant`
+- [x] A `reference` context kind that outranks everything the machine noticed
 - [ ] `ChatPromptReference` → highest-priority `ContextItem` — @-mention is a context
       source, not a second system
 - [ ] Slash commands: static Studio set in the manifest, CLI commands forwarded verbatim

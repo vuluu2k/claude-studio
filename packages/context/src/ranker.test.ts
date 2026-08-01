@@ -48,3 +48,25 @@ describe('rankContextItems', () => {
     expect(rankContextItems([])).toEqual([]);
   });
 });
+
+describe('user-chosen references', () => {
+  it('outranks every kind the machine noticed, even at lower confidence', () => {
+    const ranked = rankContextItems([item('sel', 'selection', 1), item('ref', 'reference', 0.8)]);
+
+    expect(ranked[0]?.item.id).toBe('ref');
+  });
+
+  it('keeps priority until its confidence falls below half', () => {
+    const above = rankContextItems([item('sel', 'selection', 1), item('ref', 'reference', 0.6)]);
+    const below = rankContextItems([item('sel', 'selection', 1), item('ref', 'reference', 0.4)]);
+
+    expect(above[0]?.item.id).toBe('ref');
+    expect(below[0]?.item.id).toBe('sel');
+  });
+
+  it('has the highest default weight of any kind', () => {
+    const weights = Object.values(DEFAULT_KIND_WEIGHTS);
+
+    expect(DEFAULT_KIND_WEIGHTS.reference).toBe(Math.max(...weights));
+  });
+});

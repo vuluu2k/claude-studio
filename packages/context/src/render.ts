@@ -9,6 +9,7 @@ import { type RankedItem } from './ranker.js';
 import { type ContextKind } from './types.js';
 
 const KIND_HEADINGS: Readonly<Record<ContextKind, string>> = {
+  reference: 'Attached by the user',
   selection: 'Selection',
   'active-file': 'Active file',
   diagnostics: 'Diagnostics',
@@ -19,6 +20,7 @@ const KIND_HEADINGS: Readonly<Record<ContextKind, string>> = {
 
 /** Kinds whose content is code and must be fenced. */
 const FENCED_KINDS: ReadonlySet<ContextKind> = new Set<ContextKind>([
+  'reference',
   'selection',
   'active-file',
   'git-diff',
