@@ -24,6 +24,34 @@ interface ChatViewProps {
   readonly onEngineSetting: (setting: 'model' | 'permissionMode', value: string) => void;
 }
 
+/**
+ * Labels a turn, but only when the speaker changes.
+ *
+ * Repeating "Claude" above every fragment of one reply is noise; stating it
+ * once at the top of a turn is what makes the conversation scannable. Tool and
+ * system lines are subordinate to the turn they belong to and are never
+ * labelled.
+ */
+function speakerFor(
+  entry: TimelineEntry,
+  index: number,
+  entries: readonly TimelineEntry[],
+): JSX.Element | null {
+  const labelled = entry.kind === 'text' || entry.kind === 'thinking';
+  if (!labelled) {
+    return null;
+  }
+  const who = entry.taskId === '' ? 'You' : 'Claude';
+  const previous = entries
+    .slice(0, index)
+    .reverse()
+    .find((candidate) => candidate.kind === 'text' || candidate.kind === 'thinking');
+  const previousWho =
+    previous === undefined ? undefined : previous.taskId === '' ? 'You' : 'Claude';
+
+  return previousWho === who ? null : <span className="entry__who">{who}</span>;
+}
+
 export function ChatView({
   entries,
   busy,
@@ -139,7 +167,7 @@ export function ChatView({
             Claude Code does the thinking; Claude Studio shows you the work.
           </p>
         ) : (
-          entries.map((entry) => (
+          entries.map((entry, index) => (
             <div
               key={entry.id}
               className={[
@@ -151,6 +179,7 @@ export function ChatView({
                 .filter(Boolean)
                 .join(' ')}
             >
+              {speakerFor(entry, index, entries)}
               {entry.kind === 'thinking' ? (
                 // Live while it is the newest thing on screen and a run is
                 // still going: that is exactly when it is worth watching.

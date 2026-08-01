@@ -134,6 +134,10 @@ export class SidebarViewProvider implements vscode.WebviewViewProvider, vscode.D
       activeView: this.#activeView,
       tasks: this.#deps.taskQueue.snapshots,
     });
+    // Sent with init, not only on request. The composer's model and mode
+    // dropdowns and its slash-command menu are all driven by this message, and
+    // a webview that never asked for it rendered three empty controls.
+    this.#post({ type: 'host/engineSettings', ...this.#deps.getEngineSettings() });
   }
 
   dispose(): void {
@@ -161,12 +165,7 @@ export class SidebarViewProvider implements vscode.WebviewViewProvider, vscode.D
           return;
         }
         this.#ready = true;
-        this.#post({
-          type: 'host/init',
-          capabilities: this.#deps.getCapabilities(),
-          activeView: this.#activeView,
-          tasks: this.#deps.taskQueue.snapshots,
-        });
+        this.refreshState();
         return;
       }
 

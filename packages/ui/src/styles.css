@@ -7,6 +7,9 @@
 :root {
   --cs-gap: 8px;
   --cs-radius: 6px;
+  /* Vertical rhythm. Turns get air; controls inside a turn stay tight. */
+  --cs-turn-gap: 18px;
+  --cs-tight: 4px;
   --cs-border: var(--vscode-panel-border, rgba(128, 128, 128, 0.35));
   --cs-muted: var(--vscode-descriptionForeground);
   --cs-motion: 120ms cubic-bezier(0.2, 0, 0, 1);
@@ -48,7 +51,7 @@ body {
 .switcher {
   display: flex;
   gap: 2px;
-  padding: 6px 6px 0;
+  padding: 4px 6px 0;
   overflow-x: auto;
   scrollbar-width: none;
   border-bottom: 1px solid var(--cs-border);
@@ -60,7 +63,8 @@ body {
 
 .switcher__tab {
   flex: 0 0 auto;
-  padding: 5px 10px;
+  padding: 4px 8px;
+  font-size: 0.85em;
   border: none;
   border-radius: var(--cs-radius) var(--cs-radius) 0 0;
   background: transparent;
@@ -96,6 +100,10 @@ body {
   flex-direction: column;
   flex: 1;
   min-height: 0;
+}
+
+.panel {
+  container-type: inline-size;
 }
 
 .scroll {
@@ -184,13 +192,24 @@ body {
 /* ---------- chat ---------- */
 
 .entry {
-  padding: 6px 8px;
-  border-radius: var(--cs-radius);
-  margin-bottom: 4px;
-  line-height: 1.5;
+  padding: 0;
+  margin: 0 0 var(--cs-turn-gap);
+  line-height: 1.55;
   white-space: pre-wrap;
   word-break: break-word;
   animation: cs-fade var(--cs-motion);
+}
+
+/* The speaker, stated once and quietly. Without it every turn reads as one
+   continuous monologue, which is the single biggest thing making this hard to
+   scan. */
+.entry__who {
+  display: block;
+  margin-bottom: var(--cs-tight);
+  font-size: 0.78em;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cs-muted);
 }
 
 @keyframes cs-fade {
@@ -201,22 +220,34 @@ body {
 }
 
 .entry--local {
-  background: var(--vscode-textBlockQuote-background);
+  padding: 6px 10px;
   border-left: 2px solid var(--vscode-focusBorder);
+  background: var(--vscode-textBlockQuote-background);
+  border-radius: 0 var(--cs-radius) var(--cs-radius) 0;
 }
 
 .entry--tool_use,
 .entry--init,
-.entry--result {
+.entry--result,
+.entry--stderr,
+.entry--malformed,
+.entry--hook {
+  display: inline-block;
+  max-width: 100%;
+  margin-bottom: var(--cs-tight);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--vscode-badge-background);
+  color: var(--vscode-badge-foreground);
   font-family: var(--vscode-editor-font-family);
-  font-size: 0.9em;
-  color: var(--cs-muted);
-  padding: 3px 8px;
+  font-size: 0.82em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .entry--thinking {
-  color: var(--cs-muted);
-  font-style: italic;
+  margin-bottom: var(--cs-tight);
 }
 
 .entry--error {
@@ -225,37 +256,64 @@ body {
 
 /* ---------- composer ---------- */
 
+/* One surface, not a form. The border belongs to the whole composer so the
+   textarea and its controls read as a single object — this is the difference
+   that makes an input feel considered rather than assembled. */
 .composer {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: var(--cs-gap);
-  border-top: 1px solid var(--cs-border);
+  margin: var(--cs-gap);
+  border: 1px solid var(--vscode-input-border, var(--cs-border));
+  border-radius: var(--cs-radius);
+  background: var(--vscode-input-background);
+  transition: border-color var(--cs-motion);
+}
+
+.composer:focus-within {
+  border-color: var(--vscode-focusBorder);
 }
 
 .composer__input {
   width: 100%;
-  min-height: 56px;
-  max-height: 200px;
-  padding: 6px 8px;
-  border: 1px solid var(--vscode-input-border, var(--cs-border));
-  border-radius: var(--cs-radius);
-  background: var(--vscode-input-background);
+  min-height: 52px;
+  max-height: 220px;
+  padding: 8px 10px;
+  border: none;
+  background: transparent;
   color: var(--vscode-input-foreground);
   font: inherit;
-  resize: vertical;
+  line-height: 1.5;
+  resize: none;
+}
+
+.composer__input:focus {
+  outline: none;
 }
 
 .composer__row {
   display: flex;
   align-items: center;
-  gap: var(--cs-gap);
+  gap: 6px;
+  padding: 5px 6px 5px 8px;
+  border-top: 1px solid var(--cs-border);
 }
 
+/* The hint is the first thing to go when the sidebar is narrow: the selects
+   and the send button are controls, the hint is only a reminder. */
 .composer__hint {
   flex: 1;
-  font-size: 0.85em;
+  min-width: 0;
+  font-size: 0.8em;
   color: var(--cs-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@container (max-width: 300px) {
+  .composer__hint {
+    display: none;
+  }
 }
 
 /* ---------- tasks ---------- */
@@ -366,13 +424,11 @@ body {
 /* The / and @ menu. Sits above the input, keyboard-driven. */
 .composer-menu {
   list-style: none;
-  margin: 0 0 4px;
+  margin: 0;
   padding: 4px;
-  max-height: 200px;
+  max-height: 220px;
   overflow-y: auto;
-  border: 1px solid var(--vscode-panel-border);
-  border-radius: 4px;
-  background: var(--vscode-editorWidget-background);
+  border-bottom: 1px solid var(--cs-border);
 }
 
 .composer-menu__item {
@@ -381,9 +437,17 @@ body {
   gap: 8px;
   align-items: baseline;
   width: 100%;
-  padding: 3px 6px;
+  padding: 4px 6px;
   border-radius: 3px;
   cursor: pointer;
+}
+
+.composer-menu__value {
+  font-family: var(--vscode-editor-font-family);
+  font-size: 0.9em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .composer-menu__item.is-active {
@@ -392,8 +456,17 @@ body {
 }
 
 .composer-menu__detail {
-  color: var(--vscode-descriptionForeground);
-  font-size: 0.9em;
+  flex: 1;
+  min-width: 0;
+  color: var(--cs-muted);
+  font-size: 0.85em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.composer-menu__item.is-active .composer-menu__detail {
+  color: inherit;
 }
 
 .composer__select select {

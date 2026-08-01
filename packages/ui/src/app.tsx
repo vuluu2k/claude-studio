@@ -34,6 +34,17 @@ export function App(): JSX.Element {
     postToHost({ type: 'webview/selectView', view });
   }, []);
 
+  // Stable identities. The composer's search effect depends on this callback,
+  // and a fresh arrow every render made it fire on every render rather than
+  // when the query actually changed.
+  const searchFiles = useCallback((query: string) => {
+    postToHost({ type: 'webview/searchFiles', query });
+  }, []);
+
+  const setEngineSetting = useCallback((setting: 'model' | 'permissionMode', value: string) => {
+    postToHost({ type: 'webview/setEngineSetting', setting, value });
+  }, []);
+
   const submitPrompt = useCallback((prompt: string) => {
     const requestId = crypto.randomUUID();
     dispatch({ type: 'promptSubmitted', requestId, prompt, timestamp: Date.now() });
@@ -108,12 +119,8 @@ export function App(): JSX.Element {
           <ChatView
             fileResults={state.fileResults}
             engine={state.engine}
-            onSearchFiles={(query) => {
-              postToHost({ type: 'webview/searchFiles', query });
-            }}
-            onEngineSetting={(setting, value) => {
-              postToHost({ type: 'webview/setEngineSetting', setting, value });
-            }}
+            onSearchFiles={searchFiles}
+            onEngineSetting={setEngineSetting}
             entries={state.entries}
             busy={busy}
             engineAvailable={state.capabilities?.engine.available ?? false}
