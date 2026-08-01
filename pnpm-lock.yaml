@@ -45,6 +45,12 @@ importers:
         specifier: workspace:*
         version: link:../shared
 
+  packages/diff:
+    dependencies:
+      '@claude-studio/shared':
+        specifier: workspace:*
+        version: link:../shared
+
   packages/extension:
     dependencies:
       '@claude-studio/context':

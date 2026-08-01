@@ -3,6 +3,7 @@
   "references": [
     { "path": "./packages/shared" },
     { "path": "./packages/core" },
-    { "path": "./packages/context" }
+    { "path": "./packages/context" },
+    { "path": "./packages/diff" }
   ]
 }
