@@ -4,7 +4,15 @@ import prettier from 'eslint-config-prettier';
 
 export default tseslint.config(
   {
-    ignores: ['**/dist/**', '**/out/**', '**/node_modules/**', '**/*.tsbuildinfo'],
+    ignores: [
+      '**/dist/**',
+      '**/out/**',
+      '**/node_modules/**',
+      '**/*.tsbuildinfo',
+      // Real-CLI probes. Instruments, not shipped code — they run by hand
+      // against `claude` and are never imported by a package.
+      'scripts/probes/**',
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.strictTypeChecked,

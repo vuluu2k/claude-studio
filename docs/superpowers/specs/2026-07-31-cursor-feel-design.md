@@ -124,25 +124,42 @@ to cover `chatParticipants[].commands`. Reuse the existing mechanism; do not inv
 
 ### Mechanism candidates
 
-|                         | How                                                                                    | Problem                                                                                                                                     |
-| ----------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| (i) Read-only + parse   | CLI runs `plan`, returns code in a fenced block, extension parses                      | Parsing model prose is brittle — commentary, partial output, reformatting                                                                   |
-| (ii) Write then revert  | `acceptEdits`, snapshot first, Esc restores                                            | The file changes on disk before review. Breaks the letter of the rule, and fights formatters and other extensions watching for file changes |
-| (iii) Permission broker | CLI runs `manual`; when it wants `Edit`, it asks, over the stream-json control channel | Depends on a protocol `CLAUDE.md` warns belongs to someone else's tool                                                                      |
+|                                      | How                                                                                                           | Problem                                                                                                                                     |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| (i) Read-only + parse                | CLI runs `plan`, returns code in a fenced block, extension parses                                             | Parsing model prose is brittle — commentary, partial output, reformatting                                                                   |
+| (ii) Write then revert               | `acceptEdits`, snapshot first, Esc restores                                                                   | The file changes on disk before review. Breaks the letter of the rule, and fights formatters and other extensions watching for file changes |
+| (iii) Permission broker              | CLI runs `manual`; when it wants `Edit`, it asks, over the stream-json control channel                        | **Does not exist.** Disproved by spike V1 — there is no permission channel and no `control_request` line                                    |
+| **(iv) Blocked write, host applies** | Writes stay blocked; the extension reads the `Edit` `tool_use` off the stream and applies it itself on accept | The model is told the edit failed                                                                                                           |
 
-**Chosen: (iii), with (ii) as the documented fallback.**
+**Chosen: (iv) for Cmd+K, (ii) for Composer.** Established by spike V1 against CLI 2.1.220 —
+see [`../findings/2026-07-31-cli-protocol.md`](../findings/2026-07-31-cli-protocol.md).
 
-The reason is not safety, it is unification. An `Edit` permission request carries `file_path`,
-`old_string` and `new_string` — structured data, not prose. The diff is handed over, not parsed.
-And three separate requirements collapse into one mechanism:
+Mechanism (iii) was the original choice and it does not exist. What the CLI does instead is
+better: it emits an ordinary `tool_use` block carrying the full structured edit **before**
+attempting the write, and the write is blocked.
 
-| Requirement         | Implementation                                          |
-| ------------------- | ------------------------------------------------------- |
-| Cmd+K inline        | Broker receives one request → decorations in the buffer |
-| Composer multi-file | Broker receives N requests → review panel               |
-| Auto-accept         | Broker answers `approve` instead of asking              |
+```
+ASSISTANT tool_use: Edit { file_path, old_string, new_string, replace_all }
+USER tool_result is_error=true: "Claude requested permissions to write to …,
+                                 but you haven't granted it yet."
+```
 
-Auto-accept stops being a feature to build and becomes a branch in the broker.
+`old_string` → `new_string` is the diff, handed over as structured data. Nothing is parsed,
+nothing is written early, and no undocumented protocol is involved.
+
+**The two surfaces cannot share one mechanism.** The model receives `is_error: true` and believes
+the edit failed. For a single-shot Cmd+K that is harmless — the turn is over. For multi-file
+agentic work the model would be blocked at every step and would start reasoning about the failure
+instead of continuing. So:
+
+| Requirement         | Mechanism | Implementation                                                        |
+| ------------------- | --------- | --------------------------------------------------------------------- |
+| Cmd+K inline        | (iv)      | Writes blocked; host renders the `tool_use` and applies on accept     |
+| Composer multi-file | (ii)      | Writes allowed, checkpoint taken first, review against the checkpoint |
+| Auto-accept         | (ii)      | The same path as Composer, with the review step skipped               |
+
+This is evidence **for** the permission mode picker rather than against it: the modes are not
+cosmetic, they select genuinely different execution shapes.
 
 ### Flow
 
@@ -150,23 +167,24 @@ Auto-accept stops being a feature to build and becomes a branch in the broker.
 Cmd+K with a selection
   -> instruction widget
      -> engine.edit({ mode: 'edit', context: file + selection + @refs })
-        -> stream-json ... permission request { tool: 'Edit', old_string, new_string }
+        -> stream-json ... assistant tool_use { Edit, old_string, new_string }
            -> red/green decorations in the buffer
-              Tab   -> approve -> CLI writes -> decorations cleared
-              Esc   -> deny    -> nothing happened; the file never changed
+              Tab   -> host applies a WorkspaceEdit -> decorations cleared
+              Esc   -> discard; the file never changed
               Cmd+. -> cancel(runId) -> SIGTERM, the M1 path
 ```
 
-Approve/deny logic is pure and lives in `core`. Rendering lives in `extension`.
+The decision to apply is pure and lives in `core`. Rendering and the `WorkspaceEdit` live in
+`extension`.
 
 ### Known risks
 
-**The mechanism is unverified, and one assumption behind it is already known to be wrong.**
-`--permission-prompt-tool` does **not** exist in Claude Code 2.1.220 — confirmed against
-`claude --help`. The CLI exposes `--permission-mode`, `--allowed-tools`, `--disallowed-tools`
-and `--tools`. Mechanism (iii) may still work over the stream-json control protocol, which is how
-the Agent SDK implements `canUseTool` on top of the CLI, but that protocol is undocumented in
-`--help`. **Spike V1 decides this, and it runs before any UI code is written.**
+**Composer inherits mechanism (ii)'s exposure.** Files change on disk before the user sees them,
+with only the checkpoint between a bad run and lost work. The checkpoint is therefore not optional
+for any Composer run — see Safety below.
+
+**`system/init` reports `permissionMode: default` even when `--permission-mode manual` was passed.**
+Unresolved. V4 must observe behaviour rather than trusting that field.
 
 **Cmd+K will be slower than Cursor.** `ARCHITECTURE.md` accepts ~1–2s of CLI startup per run, plus
 inference. Cursor's Cmd+K lands around 1–3s; this will likely be 5–10s. No design hides that.
@@ -339,15 +357,16 @@ writes on, and can only do so because M3 built the checkpoint and the picker fir
 
 ### Verification spikes
 
-| #      | Question                                                                                               | Blocks        | If it fails                                                    |
-| ------ | ------------------------------------------------------------------------------------------------------ | ------------- | -------------------------------------------------------------- |
-| **V1** | Does the CLI emit permission requests over the stream-json control protocol, and can they be answered? | **All of M4** | Fall back to mechanism (ii); the rule change gets heavier      |
-| **V2** | Do the CLI's own slash commands pass through a stream-json prompt?                                     | Half of M3    | Static Studio commands only                                    |
-| **V3** | What `engines.vscode` floor does `createChatParticipant` actually need?                                | All of M3     | Raise the floor; if it is too high, revisit the whole approach |
-| **V4** | How do `auto`, `dontAsk` and `manual` differ?                                                          | Picker labels | The picker only offers modes whose behaviour is understood     |
+| #          | Question                                                                         | Blocks            | If it fails                                                                      |
+| ---------- | -------------------------------------------------------------------------------- | ----------------- | -------------------------------------------------------------------------------- |
+| ~~**V1**~~ | ~~Does the CLI emit permission requests over the stream-json control protocol?~~ | ~~**All of M4**~~ | **Answered 2026-07-31: no. Mechanism (iv) adopted for Cmd+K, (ii) for Composer** |
+| **V2**     | Do the CLI's own slash commands pass through a stream-json prompt?               | Half of M3        | Static Studio commands only                                                      |
+| **V3**     | What `engines.vscode` floor does `createChatParticipant` actually need?          | All of M3         | Raise the floor; if it is too high, revisit the whole approach                   |
+| **V4**     | How do `auto`, `dontAsk` and `manual` differ?                                    | Picker labels     | The picker only offers modes whose behaviour is understood                       |
 
-**V1 is the largest risk in this design.** It runs first, immediately after Task 0. If V1 fails, M4
-is redesigned — and that is far better learned in the first week than after the UI is built.
+**V1 was the largest risk in this design, and it has been run.** The mechanism it was meant to
+confirm does not exist; a better one was found in its place, and the cost of learning that was one
+probe rather than a rebuilt M4. V2–V4 remain open.
 
 ---
 
