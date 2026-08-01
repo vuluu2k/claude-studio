@@ -159,6 +159,72 @@ _without requesting one_. Silence was read as absence. The lesson is narrow and
 worth keeping: `--help` is not the CLI's API surface, and a capability that has
 to be switched on cannot be ruled out by an experiment that leaves it off.
 
+## V8 — the broker needs stdin left open
+
+**Verdict: the assembled engine did not work, and only the real CLI said so.**
+**Probe:** `scripts/probes/v8-engine-broker-e2e.mjs`
+
+Twelve unit tests against `FakeProcessRunner` passed. The first run of the
+engine against the real CLI got **zero** permission requests and left the file
+untouched on both accept and reject.
+
+`CliEngineRun.start` wrote the prompt and closed stdin immediately — correct for
+a single-turn run, and fatal here, because stdin is the channel the answer goes
+back on. With it shut the CLI does not ask and fall silent; it does not ask at
+all, and quietly falls back to blocking the write. The review prompt the whole
+feature exists for never appears.
+
+The probe library had the answer written down the whole time:
+
+> stdin is deliberately left open so a probe can answer a mid-run request
+
+V6 and V7 worked because they used that library. The engine did the opposite.
+
+Stdin cannot simply stay open either: with a live stdin the CLI waits for more
+input instead of exiting, so the run would end only at the idle timeout. It now
+closes on the `result` line — the end of the turn, and the last moment a
+permission can be requested.
+
+### The fake was more forgiving than the real thing
+
+`FakeProcessHandle.write` recorded every chunk, while the real handle returns
+early once stdin is closed. So the tests asserted that answers were written into
+a pipe that, in production, was already dead. Making the fake drop writes after
+close turned five of them red immediately.
+
+A fake that accepts what the real implementation refuses does not test anything.
+That is the general lesson, and it is the second time this file records a
+version of it.
+
+After the fix, against CLI 2.1.220:
+
+```
+accept → requests ["Edit"] → probe.txt "the value is beta\n"
+reject → requests ["Edit"] → probe.txt "the value is alpha\n"
+```
+
+## V9 — an `ask` rule routes Bash through the same broker
+
+**Verdict: the shell gap closes with configuration, not new machinery.**
+**Probe:** `scripts/probes/v9-ask-rules.mjs`
+
+V7 found the broker gates writes only: `echo hello` ran with no request under
+`--permission-mode manual`. Reviewing every file edit while shell commands pass
+straight through is the wrong way round.
+
+`examples/settings/settings-strict.json` in the anthropics/claude-code checkout
+sets `permissions.ask: ["Bash"]`. Passing such a file with `--settings`
+alongside `--permission-prompt-tool stdio` produces:
+
+```
+asked: [ { tool: "Bash",  detail: "echo marker-v9" },
+         { tool: "Edit",  detail: "…/probe.txt" } ]
+```
+
+Both arrive as ordinary `can_use_tool` requests, so one broker and one prompt
+surface cover both. `deny: ["WebSearch", "WebFetch"]` and the `sandbox` block in
+the same file are the other two knobs worth knowing about.
+
 ## V2 — CLI slash command passthrough
 
 **Verdict: passthrough works. No work required beyond forwarding the text.**

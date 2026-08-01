@@ -41,6 +41,7 @@ const MODEL_CHOICES: readonly string[] = ['', 'opus', 'sonnet', 'haiku'];
 import { registerChatParticipant } from './chat/participant.js';
 import { CommandRegistry } from './chat/command-registry.js';
 import { Composer } from './edits/composer.js';
+import { PermissionQueue } from './edits/permission-queue.js';
 import { registerInlineEdit } from './edits/inline-edit.js';
 import { TimelineStore } from '@claude-studio/timeline';
 import { ActiveFileSource } from './context/sources/active-file-source.js';
@@ -101,6 +102,24 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
     permissionModeOverride: modeStatusBar.current(),
   }));
 
+  // Declared before the engine because the engine takes it as a dependency, but
+  // publishing through closures that reach `broadcaster` and `sidebar` further
+  // down: both exist long before a CLI run can ask anything.
+  const permissionQueue = new PermissionQueue({
+    ...(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath === undefined
+      ? {}
+      : { workspaceRoot: vscode.workspace.workspaceFolders[0].uri.fsPath }),
+    logger: rootLogger,
+    publish: (prompt) => {
+      broadcaster.publish({ type: 'host/permissionRequested', prompt });
+      // A blocked run is not something to discover later in a collapsed panel.
+      void sidebar.show('chat');
+    },
+    withdraw: (requestId) => {
+      broadcaster.publish({ type: 'host/permissionResolved', requestId });
+    },
+  });
+
   container.registerSingleton(
     Tokens.claudeEngine,
     (resolver) =>
@@ -110,6 +129,7 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
         ids: resolver.get(Tokens.ids),
         logger: resolver.get(Tokens.logger),
         getConfig: resolver.get(Tokens.engineConfigProvider),
+        permissionBroker: (request) => permissionQueue.ask(request),
       }),
   );
 
@@ -229,6 +249,9 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
     decideReview: (decision, path) => {
       void composer.decide(decision, path);
     },
+    decidePermission: (requestId, decision) => {
+      permissionQueue.decide(requestId, decision);
+    },
     searchFiles: async (query) => {
       // The host searches; the webview has no filesystem of its own. Excluding
       // node_modules matters more than it looks — without it the first twelve
@@ -272,6 +295,7 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
     planGate,
     sidebar,
     commandRegistry,
+    permissionQueue,
     vscode.window.registerWebviewViewProvider(SIDEBAR_VIEW_TYPE, sidebar, {
       // Keep chat scroll position and streaming state when the sidebar is hidden.
       webviewOptions: { retainContextWhenHidden: true },

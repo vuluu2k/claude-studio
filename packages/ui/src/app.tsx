@@ -148,6 +148,7 @@ export function App(): JSX.Element {
       case 'chat':
         return (
           <ChatView
+            {...(state.permission === undefined ? {} : { permission: state.permission })}
             fileResults={state.fileResults}
             engine={state.engine}
             onNewChat={newChat}

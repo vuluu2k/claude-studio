@@ -10,6 +10,7 @@
  */
 
 import { type ComposerCommand } from './chat-commands.js';
+import { type PermissionDecisionId, type PermissionPromptPayload } from './permission.js';
 import { type EngineEventEnvelope, type RunOutcome } from './engine-events.js';
 import { type TaskSnapshot } from './tasks.js';
 import { type SidebarViewId } from './views.js';
@@ -98,6 +99,19 @@ export interface WebviewSearchFilesMessage {
 }
 
 /**
+ * The user's answer to a blocked write.
+ *
+ * The CLI run is stopped until this arrives, which is why the id is echoed
+ * rather than assumed: a stale answer to an abandoned request must be
+ * identifiable and dropped, not applied to whatever is pending now.
+ */
+export interface WebviewPermissionDecisionMessage {
+  readonly type: 'webview/permissionDecision';
+  readonly requestId: string;
+  readonly decision: PermissionDecisionId;
+}
+
+/**
  * Engine settings the user can change from the composer.
  *
  * Values are plain strings rather than the CLI's own unions: `shared` must not
@@ -118,6 +132,7 @@ export type WebviewToHostMessage =
   | WebviewExecuteCommandMessage
   | WebviewRequestStateMessage
   | WebviewSearchFilesMessage
+  | WebviewPermissionDecisionMessage
   | WebviewSetEngineSettingMessage
   | WebviewReviewDecisionMessage
   | WebviewLogMessage;
@@ -175,6 +190,29 @@ export interface HostReviewChangedMessage {
   readonly files: readonly ReviewFilePayload[];
 }
 
+/**
+ * A write is waiting on the user. Sent once; superseded only by its resolution.
+ *
+ * Requests arrive one at a time — probe V7 — so the webview renders at most one
+ * of these, and does not need a queue of its own.
+ */
+export interface HostPermissionRequestedMessage {
+  readonly type: 'host/permissionRequested';
+  readonly prompt: PermissionPromptPayload;
+}
+
+/**
+ * The pending prompt is over, whoever ended it.
+ *
+ * Sent for a cancelled run and a dead process too, not only for a user's
+ * answer: a prompt left on screen for a request nobody is waiting on any more
+ * would invite an answer that goes nowhere.
+ */
+export interface HostPermissionResolvedMessage {
+  readonly type: 'host/permissionResolved';
+  readonly requestId: string;
+}
+
 export interface HostFileResultsMessage {
   readonly type: 'host/fileResults';
   /** Workspace-relative paths, already ranked by the host. */
@@ -199,6 +237,8 @@ export type HostToWebviewMessage =
   | HostRunFinishedMessage
   | HostTasksChangedMessage
   | HostFileResultsMessage
+  | HostPermissionRequestedMessage
+  | HostPermissionResolvedMessage
   | HostEngineSettingsMessage
   | HostReviewChangedMessage
   | HostNoticeMessage;
@@ -239,6 +279,7 @@ const WEBVIEW_MESSAGE_TYPES: Record<WebviewToHostMessage['type'], true> = {
   'webview/executeCommand': true,
   'webview/requestState': true,
   'webview/searchFiles': true,
+  'webview/permissionDecision': true,
   'webview/setEngineSetting': true,
   'webview/reviewDecision': true,
   'webview/log': true,

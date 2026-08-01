@@ -14,6 +14,7 @@ import {
   type ILogger,
   PROTOCOL_VERSION,
   type ComposerCommand,
+  type PermissionDecisionId,
   type ReviewDecisionId,
   type SidebarViewId,
   type WebviewToHostMessage,
@@ -37,6 +38,8 @@ export interface SidebarViewProviderDeps {
   readonly getCapabilities: () => HostCapabilities;
   /** Applies a review decision. Injected so the provider stays a transport. */
   readonly decideReview: (decision: ReviewDecisionId, path?: string) => void;
+  /** Answers the write the CLI is currently blocked on. */
+  readonly decidePermission: (requestId: string, decision: PermissionDecisionId) => void;
   /** Ranked workspace-relative paths for an @-mention query. */
   readonly searchFiles: (query: string) => Promise<readonly string[]>;
   readonly setEngineSetting: (setting: 'model' | 'permissionMode', value: string) => void;
@@ -180,6 +183,11 @@ export class SidebarViewProvider implements vscode.WebviewViewProvider, vscode.D
       case 'webview/setEngineSetting': {
         this.#deps.setEngineSetting(message.setting, message.value);
         this.#post({ type: 'host/engineSettings', ...this.#deps.getEngineSettings() });
+        return;
+      }
+
+      case 'webview/permissionDecision': {
+        this.#deps.decidePermission(message.requestId, message.decision);
         return;
       }
 

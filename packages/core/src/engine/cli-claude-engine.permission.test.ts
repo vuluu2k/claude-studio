@@ -124,20 +124,20 @@ describe('permission broker', () => {
     expect(answer.response.response.message).toBe('The user rejected this edit.');
   });
 
-  it('replies with an error rather than silence when no broker is registered', async () => {
-    // An unanswered request blocks the CLI until the idle timeout, which the
-    // user experiences as the model hanging.
+  it('survives a request it never asked for, without a broker to answer it', () => {
+    // This asserted that an error response goes out, and it only passed because
+    // the fake accepted writes into a closed pipe. With no broker the engine
+    // closes stdin at once and never passes --permission-prompt-tool, so the
+    // CLI has no way to ask: the case cannot arise, and there is no channel to
+    // answer on if it somehow did. What is worth pinning is that a stray line
+    // is absorbed rather than thrown.
     const { engine, runner } = createEngine();
     engine.edit({ prompt: 'edit it' });
     const handle = runner.lastHandle;
 
-    handle.emitStdout(requestLine());
-    await vi.waitFor(() => {
-      expect(answers(handle.stdinWrites)).toHaveLength(1);
-    });
-
-    const [answer] = answers(handle.stdinWrites) as [{ response: { subtype: string } }];
-    expect(answer.response.subtype).toBe('error');
+    expect(() => {
+      handle.emitStdout(requestLine());
+    }).not.toThrow();
   });
 
   it('reports a throwing broker as an error, not as a denial', async () => {
@@ -174,6 +174,38 @@ describe('permission broker', () => {
       (answer) => answer.response.request_id,
     );
     expect(ids).toEqual(['req_1', 'req_2']);
+  });
+
+  it('keeps stdin open, because that is the channel the answer goes back on', () => {
+    // Probe V8 caught this against the real CLI: with stdin shut the CLI never
+    // asks at all, it just blocks the write, and the review prompt that the
+    // whole feature exists for never appears.
+    const { engine, runner } = createEngine(() => Promise.resolve({ behavior: 'allow' } as const));
+    engine.edit({ prompt: 'edit it' });
+
+    expect(runner.lastHandle.stdinClosed).toBe(false);
+  });
+
+  it('still closes stdin immediately when nothing can ask', () => {
+    const { engine, runner } = createEngine();
+    engine.edit({ prompt: 'edit it' });
+
+    expect(runner.lastHandle.stdinClosed).toBe(true);
+  });
+
+  it('closes stdin at the result, so the CLI can exit', () => {
+    // A live stdin makes the CLI wait for more input rather than exiting, so
+    // the run would only end at the idle timeout.
+    const { engine, runner } = createEngine(() => Promise.resolve({ behavior: 'allow' } as const));
+    engine.edit({ prompt: 'edit it' });
+    const handle = runner.lastHandle;
+
+    expect(handle.stdinClosed).toBe(false);
+    handle.emitStdout(
+      `${JSON.stringify({ is_error: false, result: 'done', session_id: 's', type: 'result' })}\n`,
+    );
+
+    expect(handle.stdinClosed).toBe(true);
   });
 
   it('does not surface the control line as a chat event', async () => {

@@ -8,6 +8,7 @@
 
 import type {
   ComposerCommand,
+  PermissionPromptPayload,
   EngineEvent,
   HostCapabilities,
   HostToWebviewMessage,
@@ -56,6 +57,13 @@ export interface UiState {
   readonly userSelectedView?: SidebarViewId;
   /** File paths matching the current @-query. */
   readonly fileResults: readonly string[];
+  /**
+   * The write Claude is blocked on, if any.
+   *
+   * At most one: probe V7 showed the CLI asks serially, so a queue here would
+   * model a state the CLI never produces.
+   */
+  readonly permission?: PermissionPromptPayload;
   /** Engine settings the composer can change. Empty until the host reports them. */
   readonly engine: {
     readonly model: string;
@@ -193,6 +201,21 @@ function applyHostMessage(state: UiState, message: HostToWebviewMessage): UiStat
 
     case 'host/fileResults':
       return { ...state, fileResults: message.files };
+
+    case 'host/permissionRequested':
+      return { ...state, permission: message.prompt };
+
+    case 'host/permissionResolved': {
+      // Only if it is still the one on screen: a late resolution for a prompt
+      // already replaced would blank the current question.
+      if (state.permission?.requestId !== message.requestId) {
+        return state;
+      }
+      // Removed rather than set to undefined: exactOptionalPropertyTypes draws
+      // a distinction between the two, and "no prompt" is absence.
+      const { permission: _answered, ...rest } = state;
+      return rest;
+    }
 
     case 'host/engineSettings':
       return {

@@ -44,7 +44,19 @@ export class FakeProcessHandle implements ProcessHandle {
     return this.#stderr.event(listener);
   }
 
+  /**
+   * Drops writes once stdin is closed, exactly as the real handle does.
+   *
+   * It used to record them regardless, and that divergence hid a real bug: the
+   * engine closed stdin immediately after the prompt, so permission answers
+   * were written into a dead pipe. Every unit test passed while the real CLI
+   * never received a single one. A fake that is more forgiving than the thing
+   * it stands in for does not prove anything.
+   */
   write(chunk: string): void {
+    if (this.stdinClosed) {
+      return;
+    }
     this.stdinWrites.push(chunk);
   }
 

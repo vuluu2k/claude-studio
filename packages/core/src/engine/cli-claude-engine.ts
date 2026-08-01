@@ -316,10 +316,23 @@ class CliEngineRun implements EngineRun {
       },
     );
 
-    // Single-turn stdin: write the prompt, then close so the CLI runs to
-    // completion. Follow-up turns start a new run with `--resume`.
     handle.write(`${JSON.stringify(createUserInputLine(request.prompt))}\n`);
-    handle.closeStdin();
+
+    // Closing stdin here would be simpler, and it is what this did until the
+    // permission broker arrived — but stdin is the channel the CLI expects the
+    // answer on. With it shut the CLI cannot ask at all: it silently falls back
+    // to blocking the write, no `control_request` ever arrives, and the review
+    // prompt never appears. Measured, not reasoned about: probe V8 ran the
+    // assembled engine against the real CLI and got zero requests.
+    //
+    // It cannot stay open for the whole process either. With a live stdin the
+    // CLI waits for more input instead of exiting, so the run would only end at
+    // the idle timeout. `result` is the end of the turn and the last point a
+    // permission can be requested, so that is where it closes — see
+    // `#handleLine`.
+    if (deps.permissionBroker === undefined) {
+      handle.closeStdin();
+    }
   }
 
   cancel(): void {
@@ -386,6 +399,10 @@ class CliEngineRun implements EngineRun {
       }
       if (event.kind === 'result') {
         this.#resultEvent = event;
+        // The turn is over, so nothing more can be asked. Closing now lets the
+        // CLI exit; leaving it open would hold the process until the idle
+        // timeout. No-op when stdin was already closed at start.
+        this.#handle?.closeStdin();
       }
       this.#queue.push(event);
     }

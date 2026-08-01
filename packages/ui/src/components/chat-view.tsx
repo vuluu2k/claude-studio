@@ -1,4 +1,4 @@
-import { COMMAND_SOURCE_LABELS } from '@claude-studio/shared';
+import { COMMAND_SOURCE_LABELS, type PermissionPromptPayload } from '@claude-studio/shared';
 import type { JSX } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
@@ -9,6 +9,7 @@ import { modelChoices, permissionChoices } from '../state/labels.js';
 import { ComposerMenu, type MenuItem } from './composer-menu.js';
 import { LiveStatus } from './live-status.js';
 import { Markdown } from './markdown.js';
+import { PermissionPrompt } from './permission-prompt.js';
 import { PillSelect } from './pill-select.js';
 import { ThinkingBlock } from './thinking-block.js';
 
@@ -25,6 +26,8 @@ interface ChatViewProps {
   readonly onRewind: (entryId: string, prompt: string) => void;
   readonly fileResults: readonly string[];
   readonly onSearchFiles: (query: string) => void;
+  /** A write the CLI is blocked on. Rendered above the composer, never queued. */
+  readonly permission?: PermissionPromptPayload;
   readonly engine: {
     readonly model: string;
     readonly models: readonly string[];
@@ -74,6 +77,7 @@ export function ChatView({
   onRewind,
   fileResults,
   onSearchFiles,
+  permission,
   engine,
   onEngineSetting,
 }: ChatViewProps): JSX.Element {
@@ -256,7 +260,11 @@ export function ChatView({
             </div>
           ))
         )}
-        {busy ? <LiveStatus entries={entries} startedAt={busySince} onCancel={onCancel} /> : null}
+        {/* Above the live status, because it is the thing that stopped it. */}
+        {permission === undefined ? null : <PermissionPrompt prompt={permission} />}
+        {busy && permission === undefined ? (
+          <LiveStatus entries={entries} startedAt={busySince} onCancel={onCancel} />
+        ) : null}
       </div>
 
       <div className="composer">
