@@ -28,7 +28,7 @@ import {
 } from '@claude-studio/shared';
 import * as vscode from 'vscode';
 
-import { registerProbeParticipant } from './chat/probe-participant.js';
+import { registerChatParticipant } from './chat/participant.js';
 import { ActiveFileSource } from './context/sources/active-file-source.js';
 import { DiagnosticsSource } from './context/sources/diagnostics-source.js';
 import { GitDiffSource } from './context/sources/git-diff-source.js';
@@ -38,6 +38,7 @@ import { VsCodeEditorFacade } from './context/vscode-editor-facade.js';
 import { registerCommands } from './commands/register-commands.js';
 import { EngineTaskExecutor } from './runtime/engine-task-executor.js';
 import { probeEngine } from './runtime/engine-availability.js';
+import { registerModeStatusBar } from './runtime/mode-status-bar.js';
 import { RunBroadcaster } from './runtime/run-broadcaster.js';
 import { OutputChannelLogger } from './vscode/output-channel-logger.js';
 import {
@@ -123,14 +124,15 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
   // add an edge the dependency rule does not have; the engine has exactly one
   // producer and one consumer, and they are both in this package.
   const editorFacade = new VsCodeEditorFacade();
+  const baseSources = [
+    new SelectionSource(editorFacade),
+    new ActiveFileSource(editorFacade),
+    new DiagnosticsSource(editorFacade),
+    new OpenEditorsSource(editorFacade),
+    new GitDiffSource(container.get(Tokens.processRunner), configuration.engine.cwd),
+  ];
   const contextEngine = new ContextEngine({
-    sources: [
-      new SelectionSource(editorFacade),
-      new ActiveFileSource(editorFacade),
-      new DiagnosticsSource(editorFacade),
-      new OpenEditorsSource(editorFacade),
-      new GitDiffSource(container.get(Tokens.processRunner), configuration.engine.cwd),
-    ],
+    sources: baseSources,
     clock: systemClock,
     logger: rootLogger,
   });
@@ -157,8 +159,18 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
       webviewOptions: { retainContextWhenHidden: true },
     }),
     registerCommands({ commandBus, taskQueue, sidebar, contextEngine, logger: rootLogger }),
-    // Spike V3 only. Removed in Task V5 of the verification-spike plan.
-    registerProbeParticipant(rootLogger),
+    registerChatParticipant({
+      engine: container.get(Tokens.claudeEngine),
+      baseSources,
+      clock: systemClock,
+      logger: rootLogger,
+    }),
+    registerModeStatusBar({
+      context,
+      processRunner: container.get(Tokens.processRunner),
+      cwd: configuration.engine.cwd,
+      logger: rootLogger,
+    }),
     vscode.workspace.onDidChangeConfiguration((event) => {
       if (!affectsStudioConfiguration(event)) {
         return;

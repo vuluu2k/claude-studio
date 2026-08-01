@@ -138,16 +138,27 @@ against the real CLI rather than assumed.
 
 Entirely read-only. No hard rule changes in this milestone.
 
-- [ ] Chat participant via `vscode.chat.createChatParticipant`
+- [x] Chat participant via `vscode.chat.createChatParticipant` _(code complete, unverified)_
 - [x] A `reference` context kind that outranks everything the machine noticed
 - [x] `ChatPromptReference` → highest-priority `ContextItem` — @-mention is a context
       source, not a second system
 - [x] Slash command catalogue in `shared`, contributed by the manifest
 - [x] `definitions.test.ts` extended to cover `chatParticipants[].commands`
 - [x] Permission mode **policy** — which persist, which need a restore point (pure)
-- [ ] Permission mode **picker** in the status bar _(blocked on V3, Task 6)_
+- [x] Permission mode **picker** in the status bar _(inert until M4 — see below)_
 - [x] Git checkpoints through `IProcessRunner` (`git stash create`)
 - [ ] **Milestone gate:** verify green, nothing in this milestone can write a file
+
+**Two things a human must close.** Nothing in Milestone 3 has run inside VS Code:
+spike V3 is still open, and the participant, the status bar and the reference
+narrowing are all code-complete but unverified. Press <kbd>F5</kbd> and work
+through Task 6 Step 5 of the plan.
+
+**The picker is currently inert.** The engine still runs every request under its
+own read-only policy, so selecting a write mode records the choice and changes
+nothing. The status bar says so when a write mode is picked. Wiring `current()`
+into the engine is Milestone 4's job, because that is the milestone allowed to
+write.
 
 ---
 

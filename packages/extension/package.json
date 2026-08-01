@@ -45,7 +45,7 @@
         }
       ]
     },
-    "//chatParticipants": "Declared for real. The handler behind it is still the V3 probe (chat/probe-participant.ts) and is replaced by the real one in Milestone 3 Task 6. Pinned to CHAT_COMMANDS by definitions.test.ts.",
+    "//chatParticipants": "The chat surface. Handler in src/chat/participant.ts. Command list is pinned to CHAT_COMMANDS in @claude-studio/shared by definitions.test.ts.",
     "chatParticipants": [
       {
         "id": "claudeStudio.chat",
