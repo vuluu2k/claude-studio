@@ -1,4 +1,4 @@
-# Milestone 2 — Context Engine, Streaming and Timeline
+# Milestone 2 — Context Engine and Streaming
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -1601,6 +1601,34 @@ git commit -m "feat(engine): token-level streaming via --include-partial-message
 
 ---
 
+## Milestone 2 gate
+
+- [ ] `pnpm verify` green, output read
+- [ ] Extension exercised in a real VS Code window: context reaches the prompt, text arrives token by token
+- [ ] `ARCHITECTURE.md` updated — new packages in the diagram and the dependency rule, new trade-offs recorded
+- [ ] `README.md` status table updated
+- [ ] `PROGRESS.md` Milestone 2 fully ticked, current position moved to Milestone 3
+- [ ] Pushed to `origin/main`
+- [ ] All four verification spikes reported ([plan](./2026-07-31-milestone-2-verification-spikes.md))
+- [ ] Write the Milestone 3 plan at `docs/superpowers/plans/<date>-milestone-3-cursor-surfaces.md`
+
+**Do not start Milestone 3 before every box above is ticked.**
+
+---
+
+## Deferred to Milestone 5
+
+Tasks 9–11 below were written as outlines for this milestone. The Cursor-feel
+spec ([`../specs/2026-07-31-cursor-feel-design.md`](../specs/2026-07-31-cursor-feel-design.md))
+moved Timeline out of Milestone 2 and into Milestone 5, because it is a tier-two
+workspace surface rather than part of the Cursor interaction layer. They are kept
+here verbatim rather than deleted — they are still the starting point when M5
+begins, and they must be expanded to full task standard before then.
+
+**Nothing in this section is in scope for Milestone 2.**
+
+---
+
 ## Task 9: Timeline store
 
 **Files:**
@@ -1720,17 +1748,3 @@ The renderer is called on every delta. It must be cheap and must tolerate half-f
 - [ ] **Step 4: Verify and commit**
 
 - [ ] **Step 5: Tick Task 11 in PROGRESS.md, commit, push**
-
----
-
-## Milestone 2 gate
-
-- [ ] `pnpm verify` green, output read
-- [ ] Extension exercised in a real VS Code window: context reaches the prompt, timeline streams, text arrives token by token
-- [ ] `ARCHITECTURE.md` updated — new packages in the diagram and the dependency rule, new trade-offs recorded
-- [ ] `README.md` status table updated
-- [ ] `PROGRESS.md` Milestone 2 fully ticked, current position moved to Milestone 3
-- [ ] Pushed to `origin/main`
-- [ ] Write the Milestone 3 plan at `docs/superpowers/plans/<date>-milestone-3-planner-and-review.md`
-
-**Do not start Milestone 3 before every box above is ticked.**

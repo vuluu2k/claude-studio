@@ -55,17 +55,21 @@ disk, only `origin/main`.
 
 | Field                    | Value                                                                                                            |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| **Active milestone**     | 2 — Chat, Streaming, Timeline, Context Engine                                                                    |
+| **Active milestone**     | 2 — Ground truth, Context Engine, Streaming                                                                      |
 | **Active plan**          | [`plans/2026-07-31-milestone-2-context-and-timeline.md`](./plans/2026-07-31-milestone-2-context-and-timeline.md) |
 | **Spike plan**           | [`plans/2026-07-31-milestone-2-verification-spikes.md`](./plans/2026-07-31-milestone-2-verification-spikes.md)   |
 | **Last verified commit** | `36d4dcd` (Milestone 1 complete)                                                                                 |
 | **Blocked on**           | Nothing                                                                                                          |
 
-**Roadmap change in flight.** [`specs/2026-07-31-cursor-feel-design.md`](./specs/2026-07-31-cursor-feel-design.md)
-is approved and rewrites the milestone list below into six milestones organised around a
-Cursor-like interaction layer. **The list below is still the old one** — it is rewritten by
-Task V5 of the spike plan, once the four spikes have reported. Until then, trust the list
-below for what is done, and the spec for where this is going.
+**The milestone list below was rewritten** to follow
+[`specs/2026-07-31-cursor-feel-design.md`](./specs/2026-07-31-cursor-feel-design.md) — six
+milestones organised around a Cursor-like interaction layer, ordered surfaces-before-writes.
+Findings from the spikes that shaped it are in
+[`findings/2026-07-31-cli-protocol.md`](./findings/2026-07-31-cli-protocol.md).
+
+**One temporary thing is on `main`:** a throwaway chat participant
+(`packages/extension/src/chat/probe-participant.ts` and the `chatParticipants` contribution)
+exists only so spike V3 can be run. Delete both once V3 reports.
 
 **Known gap carried forward from M1:** the extension has never been run inside a
 real VS Code window. Everything is typechecked and unit-tested, but nobody has
@@ -94,16 +98,21 @@ green, engine smoke-tested end to end against the real CLI.
 
 ---
 
-## Milestone 2 — Chat, Streaming, Timeline, Context Engine
+## Milestone 2 — Ground truth, Context Engine, Streaming
 
-**Status: not started.** Plan:
-[`plans/2026-07-31-milestone-2-context-and-timeline.md`](./plans/2026-07-31-milestone-2-context-and-timeline.md)
+**Status: in progress.** Plans:
+[context and streaming](./plans/2026-07-31-milestone-2-context-and-timeline.md) ·
+[verification spikes](./plans/2026-07-31-milestone-2-verification-spikes.md)
 
-Tasks 0–8 are written in full and ready to execute. Tasks 9–11 are outlines —
-expand each to the same standard before starting it, because Task 8 changes the
-event shape they build on.
+Timeline moved to Milestone 5 — it is a tier-two workspace surface, not part of the
+Cursor interaction layer. Its outlines are preserved at the bottom of the context plan.
 
 - [ ] Task 0 — Run the extension in a real VS Code window and record what breaks
+- [ ] Task V — Four verification spikes against the real CLI
+  - [x] V1 — no permission channel exists; **mechanism (iv)** adopted for Cmd+K, (ii) for Composer
+  - [x] V2 — CLI slash commands pass through verbatim; no work required
+  - [ ] V3 — chat participant registration and the real `engines.vscode` floor _(needs a human at F5)_
+  - [x] V4 — mode behaviour table; `manual` must back Cmd+K, and the interceptor must watch `Write` too
 - [ ] Task 1 — `packages/context`: types, `IContextSource`, token estimation
 - [ ] Task 2 — `packages/context`: ranking (pure, table-driven weights)
 - [ ] Task 3 — `packages/context`: budget enforcement and rendering
@@ -112,68 +121,77 @@ event shape they build on.
 - [ ] Task 6 — Git diff source via the existing `IProcessRunner`
 - [ ] Task 7 — Wire `ContextEngine` into commands, delete the M1 seed collector
 - [ ] Task 8 — Token-level streaming via `--include-partial-messages`
-- [ ] Task 9 — `packages/timeline`: store, filtering, retention cap _(outline — expand before starting)_
-- [ ] Task 10 — Timeline view in the sidebar, virtualised _(outline — expand before starting)_
-- [ ] Task 11 — Chat polish: markdown rendering with syntax highlight _(outline — expand before starting)_
 - [ ] **Milestone gate:** `pnpm verify` green, extension exercised in a real
-      VS Code window, `ARCHITECTURE.md` and `README.md` updated, pushed
+      VS Code window, all four spikes reported, `ARCHITECTURE.md` and `README.md`
+      updated, pushed
 
-**Acceptance:** asking a question sends ranked context (not the whole project),
-the Timeline shows every step in real time, and text streams token by token
-rather than arriving in one block.
-
----
-
-## Milestone 3 — Planner, Review, Diff, accept/reject
-
-**Status: not started.** Plan is written when Milestone 2 closes — writing it now
-would mean inventing details about code that does not exist yet, and the plan
-would be rewritten anyway once M2 lands.
-
-Scope to cover, from the spec:
-
-- [ ] Planner pipeline: Analyze → Planning → Show Plan → User Confirm → Execute
-- [ ] Plan confirmation drives the task queue's existing `waiting` state
-- [ ] `packages/review` — changed files, search, collapse/expand
-- [ ] Accept / Reject, Accept File / Reject File, Accept All / Reject All
-- [ ] `packages/diff` — inline, side-by-side, word diff, file and directory diff
-- [ ] Diff rendered through the VS Code diff editor, not a hand-rolled one
-- [ ] Explain Change per hunk — asks Claude why a change was made
-- [ ] **Flip the write modes on.** `edit`/`refactor`/`test`/`optimize` move off
-      the read-only `plan` permission mode. This is the milestone that makes
-      writing safe, and must not land before Review works.
-- [ ] **Milestone gate:** verify green, no path applies an edit without review
-
-**Acceptance:** no file on disk changes without the user having seen the diff and
-accepted it.
+**Acceptance:** asking a question sends ranked context (not the whole project), text
+streams token by token, and every assumption the Cursor design rests on has been tested
+against the real CLI rather than assumed.
 
 ---
 
-## Milestone 4 — Workspace Memory, MCP, Git, Terminal
+## Milestone 3 — Cursor surfaces
+
+**Status: not started.** Plan written when Milestone 2 closes.
+
+Entirely read-only. No hard rule changes in this milestone.
+
+- [ ] Chat participant via `vscode.chat.createChatParticipant`
+- [ ] `ChatPromptReference` → highest-priority `ContextItem` — @-mention is a context
+      source, not a second system
+- [ ] Slash commands: static Studio set in the manifest, CLI commands forwarded verbatim
+- [ ] `definitions.test.ts` extended to cover `chatParticipants[].commands`
+- [ ] Permission mode picker in the status bar; `plan`/`manual`/`acceptEdits` persist,
+      `auto`/`dontAsk`/`bypassPermissions` are session-only
+- [ ] Git checkpoints through `IProcessRunner` (`git stash create`)
+- [ ] **Milestone gate:** verify green, nothing in this milestone can write a file
+
+---
+
+## Milestone 4 — Writes: Cmd+K and Composer
 
 **Status: not started.** Plan written when Milestone 3 closes.
 
-Scope to cover, from the spec:
+The milestone that turns writing on. It can only do so because M3 built the checkpoint
+and the mode picker first.
 
-- [ ] `packages/memory` — per-workspace coding style, framework, architecture,
-      naming, preferred libraries, testing strategy, review rules
-- [ ] Memory is sent with context automatically, and is budgeted like any other
-      context item
-- [ ] `packages/mcp` — provider interface, no dependency on a specific provider
-- [ ] MCP view: connected servers and their status
+- [ ] `packages/diff` — hunk model shared by Cmd+K and Composer
+- [ ] Cmd+K inline edit: intercept the `Edit`/`Write` `tool_use`, render decorations,
+      apply with a `WorkspaceEdit` on accept — **mechanism (iv), writes stay blocked**
+- [ ] Cmd+K runs under `manual`, never `dontAsk` — `dontAsk` invites the model to route
+      around the block through other tools
+- [ ] Composer multi-file review panel — mechanism (ii), checkpoint mandatory
+- [ ] Planner pipeline: Analyze → Planning → Show Plan → User Confirm → Execute
+- [ ] Plan confirmation drives the task queue's existing `waiting` state
+- [ ] Diff rendered through the VS Code diff editor, not a hand-rolled one
+- [ ] Flip `MODE_BY_TASK_KIND`; change the rule in `CLAUDE.md` and below, deliberately
+- [ ] Three guard tests: default denies; unreviewed-write modes refuse without git;
+      paths outside the workspace root deny
+- [ ] **Milestone gate:** verify green, no path applies an unreviewed edit without a
+      restore point
+
+---
+
+## Milestone 5 — Tier-two workspace
+
+**Status: not started.** Plan written when Milestone 4 closes.
+
+- [ ] `packages/memory` — per-workspace coding style, framework, naming, testing strategy
+- [ ] Memory is sent with context automatically, and is budgeted like any other item
+- [ ] `packages/mcp` — provider interface and a view of connected servers
 - [ ] `packages/git` — branch, modified files, commit preview, AI commit message
 - [ ] Commit requires explicit user confirmation. No exceptions.
-- [ ] `packages/terminal` — streaming output, Running/Completed/Failed, elapsed
-      time, cancel
+- [ ] `packages/terminal` — streaming output, Running/Completed/Failed, cancel
+- [ ] `packages/timeline` — store, view, retention cap _(moved from M2; outlines exist)_
+- [ ] Progressive disclosure: Composer review first, then activity, then the rest
 - [ ] **Milestone gate:** verify green, nothing commits or runs without consent
 
 ---
 
-## Milestone 5 — Multi-agent, performance, polish
+## Milestone 6 — Multi-agent, performance, polish
 
-**Status: not started.** Plan written when Milestone 4 closes.
-
-Scope to cover, from the spec:
+**Status: not started.** Plan written when Milestone 5 closes.
 
 - [ ] Multi-agent orchestration on top of the existing task queue
 - [ ] Concurrency above 1 proven safe now that Review gates every write
