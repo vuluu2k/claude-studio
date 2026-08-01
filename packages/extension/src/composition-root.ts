@@ -29,6 +29,7 @@ import {
 import * as vscode from 'vscode';
 
 import { registerChatParticipant } from './chat/participant.js';
+import { Composer } from './edits/composer.js';
 import { registerInlineEdit } from './edits/inline-edit.js';
 import { TimelineStore } from '@claude-studio/timeline';
 import { ActiveFileSource } from './context/sources/active-file-source.js';
@@ -155,12 +156,26 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
     logger: rootLogger,
   });
 
+  // Publishes through the broadcaster so a collapsed sidebar does not lose a
+  // review: the webview replays state when it comes back.
+  const composer = new Composer({
+    processRunner: container.get(Tokens.processRunner),
+    cwd: configuration.engine.cwd,
+    logger: rootLogger,
+    publish: (files) => {
+      broadcaster.publish({ type: 'host/reviewChanged', files });
+    },
+  });
+
   const sidebar = new SidebarViewProvider({
     extensionUri: context.extensionUri,
     taskQueue,
     commandBus,
     broadcaster,
     logger: rootLogger,
+    decideReview: (decision, path) => {
+      void composer.decide(decision, path);
+    },
     getCapabilities: (): HostCapabilities => ({
       protocolVersion: PROTOCOL_VERSION,
       extensionVersion: readExtensionVersion(context),

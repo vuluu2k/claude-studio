@@ -13,6 +13,7 @@ import {
   type HostToWebviewMessage,
   type ILogger,
   PROTOCOL_VERSION,
+  type ReviewDecisionId,
   type SidebarViewId,
   type WebviewToHostMessage,
   isSidebarViewId,
@@ -33,6 +34,8 @@ export interface SidebarViewProviderDeps {
   readonly broadcaster: RunBroadcaster;
   readonly logger: ILogger;
   readonly getCapabilities: () => HostCapabilities;
+  /** Applies a review decision. Injected so the provider stays a transport. */
+  readonly decideReview: (decision: ReviewDecisionId, path?: string) => void;
 }
 
 export class SidebarViewProvider implements vscode.WebviewViewProvider, vscode.Disposable {
@@ -154,6 +157,13 @@ export class SidebarViewProvider implements vscode.WebviewViewProvider, vscode.D
           activeView: this.#activeView,
           tasks: this.#deps.taskQueue.snapshots,
         });
+        return;
+      }
+
+      case 'webview/reviewDecision': {
+        // The provider does not own review state; it forwards and lets the
+        // Composer publish whatever the new truth is.
+        this.#deps.decideReview(message.decision, message.path);
         return;
       }
 

@@ -30,6 +30,8 @@ export interface HostCapabilities {
   readonly engine: EngineAvailability;
 }
 
+import { type ReviewDecisionId, type ReviewFilePayload } from './review.js';
+
 /* ------------------------------------------------------------------ */
 /* webview → host                                                      */
 /* ------------------------------------------------------------------ */
@@ -82,6 +84,13 @@ export interface WebviewLogMessage {
   readonly message: string;
 }
 
+export interface WebviewReviewDecisionMessage {
+  readonly type: 'webview/reviewDecision';
+  /** Absent means "every file in the review". */
+  readonly path?: string;
+  readonly decision: ReviewDecisionId;
+}
+
 export type WebviewToHostMessage =
   | WebviewReadyMessage
   | WebviewSelectViewMessage
@@ -90,6 +99,7 @@ export type WebviewToHostMessage =
   | WebviewRetryTaskMessage
   | WebviewExecuteCommandMessage
   | WebviewRequestStateMessage
+  | WebviewReviewDecisionMessage
   | WebviewLogMessage;
 
 /* ------------------------------------------------------------------ */
@@ -139,6 +149,12 @@ export interface HostNoticeMessage {
   readonly message: string;
 }
 
+export interface HostReviewChangedMessage {
+  readonly type: 'host/reviewChanged';
+  /** Empty means there is nothing awaiting review. */
+  readonly files: readonly ReviewFilePayload[];
+}
+
 export type HostToWebviewMessage =
   | HostInitMessage
   | HostViewChangedMessage
@@ -146,6 +162,7 @@ export type HostToWebviewMessage =
   | HostEngineEventMessage
   | HostRunFinishedMessage
   | HostTasksChangedMessage
+  | HostReviewChangedMessage
   | HostNoticeMessage;
 
 /**

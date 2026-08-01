@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useReducer } from 'react';
 
 import { onHostMessage, postToHost, sendReady } from './bridge/vscode-api.js';
 import { ChatView } from './components/chat-view.js';
+import { ReviewView } from './components/review-view.js';
 import { RoadmapView } from './components/roadmap-view.js';
 import { SettingsView } from './components/settings-view.js';
 import { TasksView } from './components/tasks-view.js';
@@ -105,6 +106,9 @@ export function App(): JSX.Element {
         );
       case 'tasks':
         return <TasksView tasks={state.tasks} onCancel={cancelTask} onRetry={retryTask} />;
+      case 'review':
+        return <ReviewView files={state.review} />;
+
       case 'settings':
         return (
           <SettingsView

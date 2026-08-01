@@ -12,6 +12,7 @@ import type {
   HostToWebviewMessage,
   SidebarViewId,
   TaskSnapshot,
+  ReviewFilePayload,
 } from '@claude-studio/shared';
 
 /** One entry in the conversation/timeline. */
@@ -40,6 +41,8 @@ export interface UiState {
   readonly notice?: { readonly severity: 'info' | 'warning' | 'error'; readonly message: string };
   /** requestId of a prompt submitted but not yet acknowledged. */
   readonly pendingRequestId?: string;
+  /** Files awaiting review. Empty means Composer has nothing pending. */
+  readonly review: readonly ReviewFilePayload[];
 }
 
 /**
@@ -53,6 +56,7 @@ export const initialState: UiState = {
   activeView: 'chat',
   tasks: [],
   entries: [],
+  review: [],
 };
 
 export type UiAction =
@@ -129,6 +133,9 @@ function applyHostMessage(state: UiState, message: HostToWebviewMessage): UiStat
         return state;
       }
       return { ...state, notice: { severity: 'error', message: message.errorMessage } };
+
+    case 'host/reviewChanged':
+      return { ...state, review: message.files };
 
     case 'host/notice':
       return { ...state, notice: { severity: message.severity, message: message.message } };

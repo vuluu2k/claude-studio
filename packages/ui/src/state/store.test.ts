@@ -229,3 +229,49 @@ describe('token streaming', () => {
     expect(state.entries).toHaveLength(2);
   });
 });
+
+describe('review state', () => {
+  const file = (path: string, decision: 'pending' | 'accepted' | 'rejected') => ({
+    path,
+    decision,
+    hunks: [{ startLine: 0, removed: ['a'], added: ['b'] }],
+  });
+
+  it('starts with nothing awaiting review', () => {
+    expect(initialState.review).toEqual([]);
+  });
+
+  it('takes the host list wholesale, so the host stays the source of truth', () => {
+    const state = applyAll([{ type: 'host/reviewChanged', files: [file('src/a.ts', 'pending')] }]);
+
+    expect(state.review).toHaveLength(1);
+    expect(state.review[0]?.path).toBe('src/a.ts');
+  });
+
+  it('replaces rather than merges, so an accepted file disappears when the host drops it', () => {
+    const state = applyAll([
+      { type: 'host/reviewChanged', files: [file('src/a.ts', 'pending')] },
+      { type: 'host/reviewChanged', files: [] },
+    ]);
+
+    expect(state.review).toEqual([]);
+  });
+
+  it('reflects a decision the host echoed back', () => {
+    const state = applyAll([
+      { type: 'host/reviewChanged', files: [file('src/a.ts', 'pending')] },
+      { type: 'host/reviewChanged', files: [file('src/a.ts', 'accepted')] },
+    ]);
+
+    expect(state.review[0]?.decision).toBe('accepted');
+  });
+
+  it('leaves chat entries alone when a review arrives', () => {
+    const state = applyAll([
+      engineEvent({ kind: 'text', text: 'hello' }, 1),
+      { type: 'host/reviewChanged', files: [file('src/a.ts', 'pending')] },
+    ]);
+
+    expect(state.entries).toHaveLength(1);
+  });
+});
