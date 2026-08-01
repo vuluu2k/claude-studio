@@ -88,10 +88,22 @@ function buildPrompt(request: vscode.ChatRequest): string {
 
 export function registerChatParticipant(deps: ChatParticipantDeps): vscode.Disposable {
   const logger = deps.logger.child('chat');
+  /**
+   * The CLI session this conversation is continuing.
+   *
+   * Without it every turn reached a model that had never seen the previous
+   * one, so a follow-up like "what about the other one?" had nothing to refer
+   * to. VS Code gives no conversation id, but an empty history is an
+   * unambiguous signal that this is a new conversation.
+   */
+  let sessionId: string | undefined;
 
   const participant = vscode.chat.createChatParticipant(
     CHAT_PARTICIPANT_ID,
-    async (request, _context, stream, token) => {
+    async (request, chatContext, stream, token) => {
+      if (chatContext.history.length === 0) {
+        sessionId = undefined;
+      }
       // One store per turn. A run outlives nothing here: when the turn ends,
       // every subscription and the run itself go with it.
       const store = new DisposableStore();
@@ -115,10 +127,16 @@ export function registerChatParticipant(deps: ChatParticipantDeps): vscode.Dispo
         });
 
         const mode = resolveMode(request.command);
-        const run = deps.engine[mode]({
-          prompt: buildPrompt(request),
-          ...(collected.text === '' ? {} : { systemPromptAppend: collected.text }),
-        });
+        const run =
+          sessionId === undefined
+            ? deps.engine[mode]({
+                prompt: buildPrompt(request),
+                ...(collected.text === '' ? {} : { systemPromptAppend: collected.text }),
+              })
+            : deps.engine.resume(sessionId, {
+                prompt: buildPrompt(request),
+                ...(collected.text === '' ? {} : { systemPromptAppend: collected.text }),
+              });
         store.add(run);
         store.add(
           token.onCancellationRequested(() => {
@@ -141,6 +159,11 @@ export function registerChatParticipant(deps: ChatParticipantDeps): vscode.Dispo
         }
 
         const summary = await run.completed;
+        // Remember it even on failure: the exchange happened, and the next
+        // question is often about what went wrong.
+        if (summary.sessionId !== '') {
+          sessionId = summary.sessionId;
+        }
         if (summary.outcome === 'error') {
           stream.markdown(`\n\n_Run failed: ${summary.errorMessage ?? 'unknown error'}_`);
         }

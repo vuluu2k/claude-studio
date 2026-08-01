@@ -6,6 +6,7 @@ import { onHostMessage, postToHost, sendReady } from './bridge/vscode-api.js';
 import { ChatView } from './components/chat-view.js';
 import { ReviewView } from './components/review-view.js';
 import { preferredView } from './state/disclosure.js';
+import { resumableSessionId } from './state/session.js';
 import { RoadmapView } from './components/roadmap-view.js';
 import { SettingsView } from './components/settings-view.js';
 import { TasksView } from './components/tasks-view.js';
@@ -45,11 +46,23 @@ export function App(): JSX.Element {
     postToHost({ type: 'webview/setEngineSetting', setting, value });
   }, []);
 
-  const submitPrompt = useCallback((prompt: string) => {
-    const requestId = crypto.randomUUID();
-    dispatch({ type: 'promptSubmitted', requestId, prompt, timestamp: Date.now() });
-    postToHost({ type: 'webview/submitPrompt', requestId, prompt });
-  }, []);
+  const submitPrompt = useCallback(
+    (prompt: string) => {
+      const requestId = crypto.randomUUID();
+      dispatch({ type: 'promptSubmitted', requestId, prompt, timestamp: Date.now() });
+      // Continue the conversation rather than starting a new one. Without this
+      // every message reached a model that had never seen the previous turn.
+      const resumeSessionId = resumableSessionId(state.tasks);
+      postToHost({
+        type: 'webview/submitPrompt',
+        requestId,
+        prompt,
+        ...(resumeSessionId === undefined ? {} : { resumeSessionId }),
+      });
+    },
+    // Depends on tasks: the session to continue changes as runs complete.
+    [state.tasks],
+  );
 
   const cancelTask = useCallback((taskId: string) => {
     postToHost({ type: 'webview/cancelTask', taskId });
