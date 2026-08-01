@@ -193,11 +193,11 @@ and the mode picker first.
 
 - [x] `packages/memory` — per-workspace coding style, framework, naming, testing strategy
 - [x] Memory is sent with context automatically, and is budgeted like any other item
-- [ ] `packages/mcp` — provider interface and a view of connected servers
-- [ ] `packages/git` — branch, modified files, commit preview, AI commit message
-- [ ] Commit requires explicit user confirmation. No exceptions.
-- [ ] `packages/terminal` — streaming output, Running/Completed/Failed, cancel
-- [ ] `packages/timeline` — store, view, retention cap _(moved from M2; outlines exist)_
+- [x] `packages/mcp` — reads `claude mcp list`; the CLI owns the servers, we only report
+- [x] `packages/git` — branch, modified files, staged diff, guarded commit
+- [x] Commit requires explicit user confirmation — enforced by the `confirmedByUser` type
+- [x] `packages/terminal` — output cap, Running/Completed/Failed/Cancelled, honest cancel
+- [x] `packages/timeline` — store with retention cap and stable sequence numbers
 - [ ] Progressive disclosure: Composer review first, then activity, then the rest
 - [ ] **Milestone gate:** verify green, nothing commits or runs without consent
 

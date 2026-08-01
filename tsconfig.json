@@ -5,6 +5,10 @@
     { "path": "./packages/core" },
     { "path": "./packages/context" },
     { "path": "./packages/diff" },
-    { "path": "./packages/memory" }
+    { "path": "./packages/memory" },
+    { "path": "./packages/timeline" },
+    { "path": "./packages/git" },
+    { "path": "./packages/terminal" },
+    { "path": "./packages/mcp" }
   ]
 }

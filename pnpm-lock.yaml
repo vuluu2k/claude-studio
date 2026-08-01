@@ -63,7 +63,7 @@ importers:
         specifier: workspace:*
         version: link:../diff
       '@claude-studio/memory':
-        specifier: workspace:^
+        specifier: workspace:*
         version: link:../memory
       '@claude-studio/shared':
         specifier: workspace:*
@@ -85,6 +85,24 @@ importers:
         specifier: ^2.1.8
         version: 2.1.9(@types/node@20.19.43)
 
+  packages/git:
+    dependencies:
+      '@claude-studio/core':
+        specifier: workspace:*
+        version: link:../core
+      '@claude-studio/shared':
+        specifier: workspace:*
+        version: link:../shared
+
+  packages/mcp:
+    dependencies:
+      '@claude-studio/core':
+        specifier: workspace:*
+        version: link:../core
+      '@claude-studio/shared':
+        specifier: workspace:*
+        version: link:../shared
+
   packages/memory:
     dependencies:
       '@claude-studio/context':
@@ -95,6 +113,21 @@ importers:
         version: link:../shared
 
   packages/shared: {}
+
+  packages/terminal:
+    dependencies:
+      '@claude-studio/core':
+        specifier: workspace:*
+        version: link:../core
+      '@claude-studio/shared':
+        specifier: workspace:*
+        version: link:../shared
+
+  packages/timeline:
+    dependencies:
+      '@claude-studio/shared':
+        specifier: workspace:*
+        version: link:../shared
 
   packages/ui:
     dependencies:

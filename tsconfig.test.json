@@ -15,6 +15,10 @@
     "packages/core/src/**/*.ts",
     "packages/context/src/**/*.ts",
     "packages/diff/src/**/*.ts",
-    "packages/memory/src/**/*.ts"
+    "packages/memory/src/**/*.ts",
+    "packages/timeline/src/**/*.ts",
+    "packages/git/src/**/*.ts",
+    "packages/terminal/src/**/*.ts",
+    "packages/mcp/src/**/*.ts"
   ]
 }
