@@ -199,8 +199,18 @@ function applyEngineEvent(
       return append({ kind: 'text', text: event.text, streaming: true });
     }
 
-    case 'thinking':
+    case 'thinking': {
+      // Coalesced like text. Reasoning arrives in fragments, and one entry per
+      // fragment turns a paragraph of thought into a wall of list items.
+      const last = state.entries.at(-1);
+      if (last?.kind === 'thinking' && last.taskId === taskId) {
+        return {
+          ...state,
+          entries: [...state.entries.slice(0, -1), { ...last, text: last.text + event.text }],
+        };
+      }
       return append({ kind: 'thinking', text: event.text });
+    }
 
     case 'tool_use':
       return append({

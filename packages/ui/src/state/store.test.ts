@@ -295,3 +295,33 @@ describe('progressive disclosure state', () => {
     expect(state.userSelectedView).toBeUndefined();
   });
 });
+
+describe('thinking', () => {
+  it('coalesces consecutive reasoning into one block', () => {
+    const state = applyAll([
+      engineEvent({ kind: 'thinking', text: 'First I ' }, 1),
+      engineEvent({ kind: 'thinking', text: 'consider the types.' }, 2),
+    ]);
+
+    expect(state.entries).toHaveLength(1);
+    expect(state.entries[0]?.text).toBe('First I consider the types.');
+  });
+
+  it('keeps reasoning separate from the answer that follows it', () => {
+    const state = applyAll([
+      engineEvent({ kind: 'thinking', text: 'reasoning' }, 1),
+      engineEvent({ kind: 'text', text: 'answer' }, 2),
+    ]);
+
+    expect(state.entries.map((entry) => entry.kind)).toEqual(['thinking', 'text']);
+  });
+
+  it('starts a new block for a different task', () => {
+    const state = applyAll([
+      engineEvent({ kind: 'thinking', text: 'a' }, 1, 'task_1'),
+      engineEvent({ kind: 'thinking', text: 'b' }, 2, 'task_2'),
+    ]);
+
+    expect(state.entries).toHaveLength(2);
+  });
+});

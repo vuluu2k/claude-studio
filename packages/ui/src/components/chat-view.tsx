@@ -2,6 +2,7 @@ import type { JSX } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
 import type { TimelineEntry } from '../state/store.js';
+import { ThinkingBlock } from './thinking-block.js';
 
 interface ChatViewProps {
   readonly entries: readonly TimelineEntry[];
@@ -76,7 +77,13 @@ export function ChatView({
                 .filter(Boolean)
                 .join(' ')}
             >
-              {entry.text}
+              {entry.kind === 'thinking' ? (
+                // Live while it is the newest thing on screen and a run is
+                // still going: that is exactly when it is worth watching.
+                <ThinkingBlock text={entry.text} live={busy && entry === entries.at(-1)} />
+              ) : (
+                entry.text
+              )}
             </div>
           ))
         )}

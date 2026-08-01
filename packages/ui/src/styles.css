@@ -329,3 +329,36 @@ body {
 .status__dot--offline {
   background: var(--vscode-errorForeground);
 }
+
+/* Reasoning, folded away once the answer lands. */
+.thinking {
+  border-left: 2px solid var(--vscode-panel-border);
+  padding-left: 8px;
+  margin: 2px 0;
+}
+
+.thinking__toggle {
+  all: unset;
+  cursor: pointer;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.9em;
+}
+
+.thinking__toggle:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 2px;
+}
+
+.thinking__chevron {
+  width: 0.8em;
+}
+
+.thinking__body {
+  white-space: pre-wrap;
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.95em;
+  margin-top: 4px;
+}
