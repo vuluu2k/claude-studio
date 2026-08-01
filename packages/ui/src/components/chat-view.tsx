@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { TimelineEntry } from '../state/store.js';
 import { applyTrigger, triggerAt } from '../state/composer-trigger.js';
 import { ComposerMenu, type MenuItem } from './composer-menu.js';
+import { LiveStatus } from './live-status.js';
 import { Markdown } from './markdown.js';
 import { ThinkingBlock } from './thinking-block.js';
 
@@ -14,6 +15,8 @@ interface ChatViewProps {
   readonly onSubmit: (prompt: string) => void;
   readonly onCancel: () => void;
   readonly onNewChat: () => void;
+  /** When the active run began, for the elapsed counter. */
+  readonly busySince: number;
   readonly fileResults: readonly string[];
   readonly onSearchFiles: (query: string) => void;
   readonly engine: {
@@ -61,6 +64,7 @@ export function ChatView({
   onSubmit,
   onCancel,
   onNewChat,
+  busySince,
   fileResults,
   onSearchFiles,
   engine,
@@ -216,6 +220,7 @@ export function ChatView({
             </div>
           ))
         )}
+        {busy ? <LiveStatus entries={entries} startedAt={busySince} onCancel={onCancel} /> : null}
       </div>
 
       <div className="composer">
@@ -274,11 +279,7 @@ export function ChatView({
             </select>
           </label>
           <span className="composer__hint">/ commands · @ files · Enter to send</span>
-          {busy ? (
-            <button type="button" className="button button--ghost" onClick={onCancel}>
-              Cancel
-            </button>
-          ) : null}
+
           <button
             type="button"
             className="button"

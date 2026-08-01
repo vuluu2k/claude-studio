@@ -29,6 +29,9 @@ export function App(): JSX.Element {
     [state.tasks, state.chatStartedAt],
   );
   const busy = activeTask !== undefined || state.pendingRequestId !== undefined;
+  // The run's own start time, not the moment the spinner appeared: a reopened
+  // sidebar must not restart the counter on work already in flight.
+  const busySince = activeTask?.createdAt ?? Date.now();
 
   const selectView = useCallback((view: SidebarViewId) => {
     dispatch({ type: 'selectView', view });
@@ -137,6 +140,7 @@ export function App(): JSX.Element {
             fileResults={state.fileResults}
             engine={state.engine}
             onNewChat={newChat}
+            busySince={busySince}
             onSearchFiles={searchFiles}
             onEngineSetting={setEngineSetting}
             entries={state.entries}

@@ -599,3 +599,80 @@ body {
 .chat-bar__new:focus-visible {
   outline: 1px solid var(--vscode-focusBorder);
 }
+
+/* ---------- live status ---------- */
+
+.live {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--cs-radius);
+  background: var(--vscode-textBlockQuote-background);
+  font-size: 0.85em;
+  color: var(--cs-muted);
+}
+
+.live__pulse {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--vscode-focusBorder);
+  animation: cs-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes cs-pulse {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live__pulse {
+    animation: none;
+    opacity: 0.8;
+  }
+}
+
+.live__label {
+  color: var(--vscode-foreground);
+}
+
+/* The target is the first thing to give up its room: the verb and the elapsed
+   time still tell you it is alive. */
+.live__detail {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--vscode-editor-font-family);
+  font-size: 0.92em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.live__elapsed {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.live__cancel {
+  all: unset;
+  padding: 1px 7px;
+  border-radius: 3px;
+  color: var(--cs-muted);
+  cursor: pointer;
+}
+
+.live__cancel:hover {
+  background: var(--vscode-toolbar-hoverBackground);
+  color: var(--vscode-foreground);
+}
+
+.live__cancel:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+}
