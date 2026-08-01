@@ -45,6 +45,7 @@ import { EngineTaskExecutor } from './runtime/engine-task-executor.js';
 import { probeEngine } from './runtime/engine-availability.js';
 import { registerModeStatusBar } from './runtime/mode-status-bar.js';
 import { RunBroadcaster } from './runtime/run-broadcaster.js';
+import { safeRegister } from './runtime/safe-register.js';
 import { recordBroadcastsInTimeline } from './runtime/timeline-recorder.js';
 import { OutputChannelLogger } from './vscode/output-channel-logger.js';
 import {
@@ -133,6 +134,10 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
     cwd: configuration.engine.cwd,
     logger: rootLogger,
   });
+  rootLogger.info('Claude Studio registering features', {
+    vscode: vscode.version,
+    workspace: vscode.workspace.name ?? '(none)',
+  });
 
   const taskQueue = container.get(Tokens.taskQueue);
   const commandBus = container.get(Tokens.commandBus);
@@ -192,12 +197,14 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
       webviewOptions: { retainContextWhenHidden: true },
     }),
     registerCommands({ commandBus, taskQueue, sidebar, contextEngine, logger: rootLogger }),
-    registerChatParticipant({
-      engine: container.get(Tokens.claudeEngine),
-      baseSources,
-      clock: systemClock,
-      logger: rootLogger,
-    }),
+    safeRegister('chat participant', rootLogger, () =>
+      registerChatParticipant({
+        engine: container.get(Tokens.claudeEngine),
+        baseSources,
+        clock: systemClock,
+        logger: rootLogger,
+      }),
+    ),
     modeStatusBar,
     timeline,
     recordBroadcastsInTimeline(broadcaster, timeline),
@@ -210,10 +217,12 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
       executable: configuration.engine.executable,
       logger: rootLogger,
     }),
-    registerInlineEdit({
-      engine: container.get(Tokens.claudeEngine),
-      logger: rootLogger,
-    }),
+    safeRegister('inline edit', rootLogger, () =>
+      registerInlineEdit({
+        engine: container.get(Tokens.claudeEngine),
+        logger: rootLogger,
+      }),
+    ),
 
     vscode.workspace.onDidChangeConfiguration((event) => {
       if (!affectsStudioConfiguration(event)) {

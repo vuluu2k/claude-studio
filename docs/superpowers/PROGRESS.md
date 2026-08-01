@@ -73,7 +73,8 @@ exists only so spike V3 can be run. Delete both once V3 reports.
 
 **Known gap carried forward from M1:** the extension has never been run inside a
 real VS Code window. Everything is typechecked and unit-tested, but nobody has
-pressed <kbd>F5</kbd>. Task 0 of Milestone 2 closes this.
+pressed <kbd>F5</kbd>. **[`docs/TESTING.md`](../TESTING.md) is the checklist that
+closes it** — ten minutes, and it answers spike V3 along the way.
 
 ---
 
