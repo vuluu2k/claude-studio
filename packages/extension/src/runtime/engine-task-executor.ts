@@ -14,6 +14,8 @@ import {
 } from '@claude-studio/core';
 import { type ILogger, type TaskKind, onAbort } from '@claude-studio/shared';
 
+import { type PlanGate } from './plan-gate.js';
+
 import { type RunBroadcaster } from './run-broadcaster.js';
 
 /**
@@ -37,8 +39,22 @@ const MODE_BY_TASK_KIND: Readonly<Record<TaskKind, EngineMode>> = {
   optimize: 'edit',
 };
 
+/** Kinds whose engine mode can change a file, and so must be planned first. */
+const PLANNED_KINDS: ReadonlySet<TaskKind> = new Set<TaskKind>([
+  'edit',
+  'refactor',
+  'test',
+  'optimize',
+]);
+
 export interface EngineTaskExecutorDeps {
   readonly engine: ClaudeEngine;
+  /**
+   * Required, not optional. A gate that could be omitted would mean the safe
+   * path is the one you have to remember, and production and tests would be
+   * exercising different code.
+   */
+  readonly planGate: PlanGate;
   readonly broadcaster: RunBroadcaster;
   readonly logger: ILogger;
 }
@@ -51,12 +67,73 @@ export class EngineTaskExecutor implements ITaskExecutor {
   }
 
   async execute(context: TaskExecutionContext): Promise<TaskExecutionOutcome> {
+    const { definition } = context;
+
+    if (PLANNED_KINDS.has(definition.kind)) {
+      const approved = await this.#planFirst(context);
+      if (!approved) {
+        return { outcome: 'cancelled' };
+      }
+    }
+
+    return this.#runOnce(context, MODE_BY_TASK_KIND[definition.kind]);
+  }
+
+  /**
+   * Runs the task read-only, parks it in `waiting` holding the plan, and reports
+   * whether a human approved it.
+   *
+   * This is what `waiting` was declared for in Milestone 1 and never used.
+   */
+  async #planFirst(context: TaskExecutionContext): Promise<boolean> {
+    const { engine, broadcaster, planGate, logger } = this.#deps;
+
+    // `stream` with an explicit mode rather than `plan()`, so both phases go
+    // through one code path and a fake engine needs to implement one method.
+    const run = engine.stream({
+      mode: 'plan',
+      prompt: context.definition.prompt,
+      ...(context.definition.systemPromptAppend === undefined
+        ? {}
+        : { systemPromptAppend: context.definition.systemPromptAppend }),
+    });
+    context.attachRun(run.id);
+    context.setState('planning');
+
+    const abortSubscription = onAbort(context.signal, () => {
+      run.cancel();
+    });
+
+    let plan = '';
+    try {
+      for await (const event of run.events) {
+        if (event.kind === 'text') {
+          plan += event.text;
+        }
+        broadcaster.publishEngineEvent(context.taskId, run.id, event);
+      }
+      const summary = await run.completed;
+      if (summary.outcome !== 'success') {
+        return false;
+      }
+    } finally {
+      abortSubscription.dispose();
+      broadcaster.releaseRun(run.id);
+    }
+
+    context.setState('waiting');
+    const verdict = await planGate.request(context.taskId, plan.trim());
+    logger.info('plan verdict', { taskId: context.taskId, verdict });
+    return verdict === 'confirmed';
+  }
+
+  async #runOnce(context: TaskExecutionContext, mode: EngineMode): Promise<TaskExecutionOutcome> {
     const { engine, broadcaster, logger } = this.#deps;
     const { definition } = context;
 
     const run = engine.stream({
       prompt: definition.prompt,
-      mode: MODE_BY_TASK_KIND[definition.kind],
+      mode,
       ...(definition.systemPromptAppend === undefined
         ? {}
         : { systemPromptAppend: definition.systemPromptAppend }),

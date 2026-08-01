@@ -177,8 +177,8 @@ and the mode picker first.
 - [x] Cmd+K runs under `manual`, never `dontAsk` — `dontAsk` invites the model to route
       around the block through other tools
 - [x] Composer: review model, checkpoint restore, and the Review panel
-- [ ] Planner pipeline: Analyze → Planning → Show Plan → User Confirm → Execute
-- [ ] Plan confirmation drives the task queue's existing `waiting` state
+- [x] Planner pipeline: Analyze → Planning → Show Plan → User Confirm → Execute
+- [x] Plan confirmation drives the task queue's existing `waiting` state
 - [ ] Diff rendered through the VS Code diff editor, not a hand-rolled one
 - [x] Flip `MODE_BY_TASK_KIND`; change the rule in `CLAUDE.md` and below, deliberately
 - [x] Guard tests: unreviewed-write modes refuse without git; edits outside the

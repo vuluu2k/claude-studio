@@ -45,6 +45,7 @@ import { EngineTaskExecutor } from './runtime/engine-task-executor.js';
 import { probeEngine } from './runtime/engine-availability.js';
 import { registerModeStatusBar } from './runtime/mode-status-bar.js';
 import { RunBroadcaster } from './runtime/run-broadcaster.js';
+import { PlanGate } from './runtime/plan-gate.js';
 import { safeRegister } from './runtime/safe-register.js';
 import { recordBroadcastsInTimeline } from './runtime/timeline-recorder.js';
 import { OutputChannelLogger } from './vscode/output-channel-logger.js';
@@ -106,6 +107,26 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
   );
 
   const broadcaster = new RunBroadcaster(systemClock);
+  // Drives the `waiting` state that has existed since Milestone 1 unused.
+  const planGate = new PlanGate();
+  // A modal, not a notification: this is the gate between "Claude proposed" and
+  // "Claude may change your files", and a confirmation you can miss is not one.
+  planGate.onDidChange((plans) => {
+    for (const plan of plans) {
+      void (async () => {
+        const choice = await vscode.window.showInformationMessage(
+          'Claude has a plan. Review it before anything is changed.',
+          { modal: true, detail: plan.plan.slice(0, 1500) },
+          'Run it',
+        );
+        if (choice === 'Run it') {
+          planGate.confirm(plan.taskId);
+        } else {
+          planGate.cancel(plan.taskId);
+        }
+      })();
+    }
+  });
   // Second consumer of the same stream the webview reads. Bounded, so a long
   // session cannot grow the extension-host heap for as long as the window lives.
   const timeline = new TimelineStore({ clock: systemClock, retention: 5000 });
@@ -117,6 +138,7 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
         executor: new EngineTaskExecutor({
           engine: resolver.get(Tokens.claudeEngine),
           broadcaster,
+          planGate,
           logger: resolver.get(Tokens.logger),
         }),
         clock: resolver.get(Tokens.clock),
@@ -192,6 +214,7 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
 
   context.subscriptions.push(
     broadcaster,
+    planGate,
     sidebar,
     vscode.window.registerWebviewViewProvider(SIDEBAR_VIEW_TYPE, sidebar, {
       // Keep chat scroll position and streaming state when the sidebar is hidden.

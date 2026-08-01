@@ -17,6 +17,7 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 
 import { EngineTaskExecutor } from './engine-task-executor.js';
+import { PlanGate } from './plan-gate.js';
 import { RunBroadcaster } from './run-broadcaster.js';
 
 class FakeRun implements EngineRun {
@@ -103,16 +104,30 @@ function contextFor(
   return { context, controller, states, attachRun };
 }
 
-function createExecutor(engine: ClaudeEngine): {
+function createExecutor(
+  engine: ClaudeEngine,
+  { autoConfirm = true }: { autoConfirm?: boolean } = {},
+): {
   executor: EngineTaskExecutor;
   messages: HostToWebviewMessage[];
+  planGate: PlanGate;
 } {
   const broadcaster = new RunBroadcaster(new FakeClock());
   const messages: HostToWebviewMessage[] = [];
   broadcaster.onMessage((message) => messages.push(message));
+  const planGate = new PlanGate();
+  if (autoConfirm) {
+    // Most tests are about mode selection and event forwarding, not the gate.
+    planGate.onDidChange((plans) => {
+      for (const plan of plans) {
+        planGate.confirm(plan.taskId);
+      }
+    });
+  }
   return {
-    executor: new EngineTaskExecutor({ engine, broadcaster, logger: nullLogger }),
+    executor: new EngineTaskExecutor({ engine, broadcaster, planGate, logger: nullLogger }),
     messages,
+    planGate,
   };
 }
 
@@ -121,13 +136,6 @@ describe('EngineTaskExecutor', () => {
     ['ask', 'plan'],
     ['explain', 'plan'],
     ['review', 'review'],
-    // Milestone 4: the write-shaped kinds reach `edit`, which maps to the CLI's
-    // `manual` permission mode — the CLI announces each change and its own
-    // write is refused, so nothing lands unreviewed.
-    ['edit', 'edit'],
-    ['refactor', 'edit'],
-    ['test', 'edit'],
-    ['optimize', 'edit'],
   ])('runs %s in %s mode', async (kind, expectedMode) => {
     const { engine, runs } = createFakeEngine();
     const { executor } = createExecutor(engine);
@@ -227,5 +235,63 @@ describe('EngineTaskExecutor', () => {
       sessionId: 'sess-1',
       errorMessage: 'CLI exited with code 1',
     });
+  });
+
+  it('plans before it edits, and only edits once confirmed', async () => {
+    const { engine, runs } = createFakeEngine();
+    const { executor } = createExecutor(engine);
+    const { context, states } = contextFor('edit');
+
+    const execution = executor.execute(context);
+    // Phase one: read-only.
+    const planning = runs[0]!;
+    expect(planning.mode).toBe('plan');
+    planning.queue.close();
+    planning.summary.resolve(summaryOf('success'));
+
+    await vi.waitFor(() => {
+      expect(runs).toHaveLength(2);
+    });
+    // Phase two, reached only because the gate auto-confirmed.
+    expect(runs[1]!.mode).toBe('edit');
+    runs[1]!.queue.close();
+    runs[1]!.summary.resolve(summaryOf('success'));
+    await execution;
+
+    expect(states).toContain('waiting');
+  });
+
+  it('cancels without ever entering a write mode when the plan is rejected', async () => {
+    const { engine, runs } = createFakeEngine();
+    const { executor, planGate } = createExecutor(engine, { autoConfirm: false });
+    const { context } = contextFor('edit');
+
+    const execution = executor.execute(context);
+    runs[0]!.queue.close();
+    runs[0]!.summary.resolve(summaryOf('success'));
+
+    await vi.waitFor(() => {
+      expect(planGate.pending()).toHaveLength(1);
+    });
+    planGate.cancel(context.taskId);
+    const outcome = await execution;
+
+    expect(outcome.outcome).toBe('cancelled');
+    // The decisive assertion: no second run, so nothing could have been written.
+    expect(runs).toHaveLength(1);
+    expect(runs.map((run) => run.mode)).not.toContain('edit');
+  });
+
+  it('does not plan first for a read-only kind', async () => {
+    const { engine, runs } = createFakeEngine();
+    const { executor } = createExecutor(engine);
+    const { context } = contextFor('ask');
+
+    const execution = executor.execute(context);
+    runs[0]!.queue.close();
+    runs[0]!.summary.resolve(summaryOf('success'));
+    await execution;
+
+    expect(runs).toHaveLength(1);
   });
 });
