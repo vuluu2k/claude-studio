@@ -5,6 +5,9 @@
  * what the user sees before accepting a change to their file, so "close enough"
  * is not good enough. Inputs are a single edit's before/after text, which is
  * small — the O(n*m) table is fine here and would not be for whole repositories.
+ *
+ * The table is a flat `Int32Array` read through a small accessor, which keeps
+ * the routine free of the non-null assertions the repo bans.
  */
 
 import { type DiffHunk } from './types.js';
@@ -13,25 +16,29 @@ function splitLines(text: string): string[] {
   return text === '' ? [] : text.split('\n');
 }
 
-/** Length of the longest common subsequence for every suffix pair. */
-function lcsTable(a: readonly string[], b: readonly string[]): number[][] {
-  const table: number[][] = Array.from({ length: a.length + 1 }, () =>
-    new Array<number>(b.length + 1).fill(0),
-  );
-
-  for (let i = a.length - 1; i >= 0; i -= 1) {
-    for (let j = b.length - 1; j >= 0; j -= 1) {
-      table[i]![j] =
-        a[i] === b[j] ? table[i + 1]![j + 1]! + 1 : Math.max(table[i + 1]![j]!, table[i]![j + 1]!);
-    }
-  }
-  return table;
-}
-
 export function computeHunks(oldText: string, newText: string): DiffHunk[] {
   const oldLines = splitLines(oldText);
   const newLines = splitLines(newText);
-  const table = lcsTable(oldLines, newLines);
+  const width = newLines.length + 1;
+  const table = new Int32Array((oldLines.length + 1) * width);
+
+  /**
+   * Length of the LCS of `oldLines[i..]` and `newLines[j..]`.
+   *
+   * The `?? 0` is the table's real boundary value, not a swallowed error: the
+   * LCS of anything with an empty suffix is zero. `noUncheckedIndexedAccess`
+   * types the read as possibly undefined even on a typed array.
+   */
+  const lcs = (i: number, j: number): number => table[i * width + j] ?? 0;
+
+  for (let i = oldLines.length - 1; i >= 0; i -= 1) {
+    for (let j = newLines.length - 1; j >= 0; j -= 1) {
+      table[i * width + j] =
+        oldLines[i] === newLines[j]
+          ? lcs(i + 1, j + 1) + 1
+          : Math.max(lcs(i + 1, j), lcs(i, j + 1));
+    }
+  }
 
   const hunks: DiffHunk[] = [];
   let removed: string[] = [];
@@ -49,7 +56,14 @@ export function computeHunks(oldText: string, newText: string): DiffHunk[] {
   let i = 0;
   let j = 0;
   while (i < oldLines.length && j < newLines.length) {
-    if (oldLines[i] === newLines[j]) {
+    const oldLine = oldLines[i];
+    const newLine = newLines[j];
+    if (oldLine === undefined || newLine === undefined) {
+      // Unreachable given the loop bounds; stated rather than asserted away.
+      break;
+    }
+
+    if (oldLine === newLine) {
       // A matching line closes any run of changes before it, which is what
       // makes two distant edits two hunks instead of one enormous one.
       flush();
@@ -58,14 +72,15 @@ export function computeHunks(oldText: string, newText: string): DiffHunk[] {
       hunkStart = i;
       continue;
     }
+
     if (removed.length === 0 && added.length === 0) {
       hunkStart = i;
     }
-    if (table[i + 1]![j]! >= table[i]![j + 1]!) {
-      removed.push(oldLines[i]!);
+    if (lcs(i + 1, j) >= lcs(i, j + 1)) {
+      removed.push(oldLine);
       i += 1;
     } else {
-      added.push(newLines[j]!);
+      added.push(newLine);
       j += 1;
     }
   }
