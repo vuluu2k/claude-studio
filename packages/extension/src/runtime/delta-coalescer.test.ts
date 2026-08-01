@@ -104,10 +104,10 @@ describe('DeltaCoalescer', () => {
 
 describe('flushing without the event loop', () => {
   it('emits progressively even when no timer ever runs', () => {
-    // The real failure: `for await` over an already-resolved stream yields to
-    // microtasks but never to macrotasks, so the 16ms timeout never fires and
-    // the whole reply lands in one flush at the end. Nothing advances the clock
-    // in this test, which is exactly that situation.
+    // Nothing advances the clock here, so the timer never fires. Probing the
+    // real CLI showed deltas do arrive spread over seconds, so the timer
+    // usually does get a chance — but a coalescer whose only escape is a timer
+    // is one scheduling detail away from swallowing a whole reply.
     const { emitted, subject } = coalescer();
 
     for (let index = 0; index < 20; index += 1) {
@@ -129,7 +129,7 @@ describe('flushing without the event loop', () => {
     expect(total).toHaveLength(200);
   });
 
-  it('still batches: a long answer is tens of messages, not thousands', () => {
+  it('still batches: two thousand deltas collapse to under a hundred messages', () => {
     const { emitted, subject } = coalescer();
 
     for (let index = 0; index < 2000; index += 1) {
@@ -137,6 +137,26 @@ describe('flushing without the event loop', () => {
     }
     subject.flush();
 
-    expect(emitted.length).toBeLessThan(60);
+    // Bounded is the property that matters, not a specific count: the point is
+    // that the webview does not receive one message per delta.
+    expect(emitted.length).toBeLessThan(100);
+  });
+});
+
+describe('a short answer, which is what the CLI usually sends', () => {
+  it('does not hold back a reply too small to reach the size threshold', () => {
+    // Measured: about six characters per delta, five deltas for a short answer.
+    // Under a large threshold none of this would appear until the run ended.
+    const { clock, emitted, subject } = coalescer();
+
+    for (const chunk of ['Red', ', gre', 'en, b', 'lue']) {
+      subject.push({ kind: 'text_delta', text: chunk });
+    }
+    clock.advance(16);
+
+    expect(emitted.length).toBeGreaterThan(0);
+    expect(emitted.map((event) => ('text' in event ? event.text : '')).join('')).toBe(
+      'Red, green, blue',
+    );
   });
 });

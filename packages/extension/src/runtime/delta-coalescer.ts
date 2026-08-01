@@ -22,16 +22,17 @@ const DEFAULT_WINDOW_MS = 16;
 /**
  * Flush once this much text is buffered, regardless of the timer.
  *
- * The timer alone is not enough. `for await` over an already-resolved stream
- * yields to microtasks but never to macrotasks, so a whole reply can be
- * consumed inside one turn of the event loop — the 16ms timeout never gets to
- * run, and everything arrives in a single flush at the end. That is a reply
- * that does not appear to stream at all.
+ * Deliberately small, and the number comes from measurement rather than from
+ * the assumption this class was built on. Probing the real CLI showed it emits
+ * roughly six characters per delta and only a handful for a short answer — not
+ * the one-event-per-token flood that motivated batching here. A large threshold
+ * therefore held short replies back entirely: they never reached it, so nothing
+ * appeared until the run ended.
  *
- * Roughly a line of prose: small enough to look continuous, large enough that a
- * long answer is still tens of messages rather than thousands.
+ * At this size a long answer is still batched into tens of messages, and a
+ * short one is never delayed waiting for text that is not coming.
  */
-const DEFAULT_MAX_BUFFER_CHARS = 60;
+const DEFAULT_MAX_BUFFER_CHARS = 24;
 
 export interface DeltaCoalescerOptions {
   readonly clock: Clock;
