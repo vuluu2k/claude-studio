@@ -74,10 +74,10 @@ recording uncontaminated by this machine's hooks. The run died with
 use `--bare`; hook noise is the lesser evil, and `stream-mapper` already turns
 unknown line types into `raw` events.
 
-**`system/init` reports `permissionMode: default` even when `--permission-mode manual`
-was passed.** Either the field reports something other than the effective mode, or
-the flag is not applied the way the name suggests. Unresolved — V4 must not treat
-this field as the source of truth for which mode is active.
+**`system/init` reports `permissionMode: default` when `--permission-mode manual` was passed.**
+~~The field cannot be trusted.~~ **Corrected by V4:** the field is accurate for `auto`,
+`dontAsk` and `acceptEdits`, which each report their own name. `manual` is an alias that
+resolves to `default`. The original conclusion generalised from a single sample.
 
 **Fixture contamination.** `system/init` lists this machine's MCP tools (Figma,
 Google Drive) and the run carried five hook pairs. `--strict-mcp-config` should be
@@ -86,13 +86,56 @@ setup.
 
 ## V2 — CLI slash command passthrough
 
-_Not yet run._
+**Verdict: passthrough works. No work required beyond forwarding the text.**
+
+A custom command was written to `.claude/commands/probecmd.md` in the sandbox,
+instructing the model to reply with the single word `zarquon-7` — a token that
+appears nowhere else, so a match proves expansion rather than coincidence.
+Sending `/probecmd` as an ordinary stream-json user message produced:
+
+```
+expanded: true
+assistant text: zarquon-7
+RESULT is_error: false | zarquon-7
+```
+
+The CLI expanded the command before the model saw it. The spec's two-kind
+split stands: Studio commands are declared statically in the manifest and get
+platform autocomplete, and anything else beginning with `/` is forwarded
+verbatim.
 
 ## V3 — Chat participant version floor
 
-_Not yet run._
+_Not yet run._ Requires a human to press <kbd>F5</kbd>; it cannot be automated.
 
 ## V4 — Permission mode semantics
 
-_Not yet run._ Note from V1: `system/init.permissionMode` cannot be trusted as
-the effective mode. Observe behaviour, not the field.
+**Verdict: four modes, two distinguishable behaviours, one alias.**
+
+The same edit request was issued in a fresh sandbox per mode. Only observable
+outcomes were recorded — whether the file changed, and what was refused.
+
+| Mode          | Wrote the file | `system/init` reports | Refusal message                                                      |
+| ------------- | -------------- | --------------------- | -------------------------------------------------------------------- |
+| `manual`      | no             | `default`             | "requested permissions to write to … but you haven't granted it yet" |
+| `auto`        | **yes**        | `auto`                | —                                                                    |
+| `dontAsk`     | no             | `dontAsk`             | "denied because Claude Code is running in don't ask mode"            |
+| `acceptEdits` | **yes**        | `acceptEdits`         | —                                                                    |
+
+**`manual` is an alias for `default`.** It is the only mode whose reported name
+differs from the flag, and it is the mode mechanism (iv) depends on.
+
+**`auto` and `acceptEdits` are indistinguishable in this test.** Both wrote
+without refusing anything. The picker must not claim a difference it cannot
+demonstrate — either a sharper probe finds one, or the two share a description.
+
+**`dontAsk` blocks, but differently from `manual`, and the difference matters.**
+Its refusal reads _"Permission to use Write has been denied … IMPORTANT: You
+\*may\* attempt to accomplish this action using other tools"_ — wording that
+invites the model to route around the block, for instance by writing through
+`Bash`. `manual` says only that permission has not been granted yet. **Cmd+K
+must use `manual`, not `dontAsk`**, or mechanism (iv) will leak writes through
+tools it is not watching.
+
+Note also that under `dontAsk` the model reached for `Write` rather than `Edit`.
+An interceptor that watches only `Edit` would miss it.

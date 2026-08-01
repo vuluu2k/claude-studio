@@ -112,7 +112,9 @@ are unchanged; this adds one source.
 | CLI    | Passthrough, forwarded verbatim to `claude`       | `/init`, `.claude/commands/*.md`, plugin skills |
 
 Anything starting with `/` that does not match a Studio command is forwarded unchanged.
-**Passthrough is unverified — see spike V2.**
+**Passthrough confirmed by spike V2** — a custom `.claude/commands/probecmd.md` sent as an
+ordinary stream-json user message was expanded before the model saw it. No work is required
+beyond forwarding the text.
 
 Manifest drift is prevented by extending `definitions.test.ts`, which already reads
 `packages/extension/package.json` and asserts contributed command ids match the catalogue,
@@ -177,14 +179,28 @@ Cmd+K with a selection
 The decision to apply is pure and lives in `core`. Rendering and the `WorkspaceEdit` live in
 `extension`.
 
+### Two constraints mechanism (iv) must respect
+
+Both established by spike V4, and both are correctness requirements rather than preferences.
+
+**Cmd+K must run under `manual`, never `dontAsk`.** Both block the write, but their refusals read
+differently to the model. `dontAsk` says _"Permission to use Write has been denied … IMPORTANT:
+You \*may\* attempt to accomplish this action using other tools"_ — an invitation to route around
+the block, for instance by writing through `Bash`. `manual` says only that permission has not been
+granted yet. Under `dontAsk`, mechanism (iv) would leak writes through a tool it is not watching.
+
+**The interceptor must watch `Write`, not only `Edit`.** Under `dontAsk` the model reached for
+`Write`. An interceptor keyed to `Edit` alone would show the user nothing while the model kept
+trying to modify the file by other means.
+
 ### Known risks
 
 **Composer inherits mechanism (ii)'s exposure.** Files change on disk before the user sees them,
 with only the checkpoint between a bad run and lost work. The checkpoint is therefore not optional
 for any Composer run — see Safety below.
 
-**`system/init` reports `permissionMode: default` even when `--permission-mode manual` was passed.**
-Unresolved. V4 must observe behaviour rather than trusting that field.
+**`auto` and `acceptEdits` are indistinguishable** under the V4 probe: both wrote, neither refused
+anything. The picker must not describe a difference it cannot demonstrate.
 
 **Cmd+K will be slower than Cursor.** `ARCHITECTURE.md` accepts ~1–2s of CLI startup per run, plus
 inference. Cursor's Cmd+K lands around 1–3s; this will likely be 5–10s. No design hides that.
@@ -357,16 +373,16 @@ writes on, and can only do so because M3 built the checkpoint and the picker fir
 
 ### Verification spikes
 
-| #          | Question                                                                         | Blocks            | If it fails                                                                      |
-| ---------- | -------------------------------------------------------------------------------- | ----------------- | -------------------------------------------------------------------------------- |
-| ~~**V1**~~ | ~~Does the CLI emit permission requests over the stream-json control protocol?~~ | ~~**All of M4**~~ | **Answered 2026-07-31: no. Mechanism (iv) adopted for Cmd+K, (ii) for Composer** |
-| **V2**     | Do the CLI's own slash commands pass through a stream-json prompt?               | Half of M3        | Static Studio commands only                                                      |
-| **V3**     | What `engines.vscode` floor does `createChatParticipant` actually need?          | All of M3         | Raise the floor; if it is too high, revisit the whole approach                   |
-| **V4**     | How do `auto`, `dontAsk` and `manual` differ?                                    | Picker labels     | The picker only offers modes whose behaviour is understood                       |
+| #          | Question                                                                         | Blocks            | If it fails                                                                                                                                             |
+| ---------- | -------------------------------------------------------------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ~~**V1**~~ | ~~Does the CLI emit permission requests over the stream-json control protocol?~~ | ~~**All of M4**~~ | **Answered 2026-07-31: no. Mechanism (iv) adopted for Cmd+K, (ii) for Composer**                                                                        |
+| ~~**V2**~~ | ~~Do the CLI's own slash commands pass through?~~                                | ~~Half of M3~~    | **Answered 2026-07-31: yes — verbatim forwarding is enough**                                                                                            |
+| **V3**     | What `engines.vscode` floor does `createChatParticipant` actually need?          | All of M3         | Raise the floor; if it is too high, revisit the whole approach                                                                                          |
+| ~~**V4**~~ | ~~How do `auto`, `dontAsk` and `manual` differ?~~                                | ~~Picker labels~~ | **Answered 2026-07-31: `manual` aliases `default` and blocks; `auto`/`acceptEdits` write, indistinguishable; `dontAsk` blocks but invites workarounds** |
 
-**V1 was the largest risk in this design, and it has been run.** The mechanism it was meant to
-confirm does not exist; a better one was found in its place, and the cost of learning that was one
-probe rather than a rebuilt M4. V2–V4 remain open.
+**Three of the four spikes have run.** V1's mechanism did not exist and a better one replaced it;
+V2 passed outright; V4 produced the behaviour table the picker needs, and two correctness
+constraints nobody would have guessed. Only V3 remains, and it needs a human at a keyboard.
 
 ---
 
