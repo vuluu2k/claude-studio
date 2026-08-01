@@ -43,6 +43,8 @@ export interface UiState {
   readonly pendingRequestId?: string;
   /** Files awaiting review. Empty means Composer has nothing pending. */
   readonly review: readonly ReviewFilePayload[];
+  /** Sessions older than this are not resumed. Moved forward by "New chat". */
+  readonly chatStartedAt: number;
   /**
    * Set once the user picks a view themselves. Progressive disclosure only
    * chooses for them until they have expressed a preference; after that a
@@ -73,6 +75,7 @@ export const initialState: UiState = {
   tasks: [],
   entries: [],
   review: [],
+  chatStartedAt: 0,
   fileResults: [],
   engine: { model: '', models: [], permissionMode: '', permissionModes: [], commands: [] },
 };
@@ -87,7 +90,8 @@ export type UiAction =
       readonly timestamp: number;
     }
   | { readonly type: 'selectView'; readonly view: SidebarViewId }
-  | { readonly type: 'dismissNotice' };
+  | { readonly type: 'dismissNotice' }
+  | { readonly type: 'newChat'; readonly timestamp: number };
 
 /**
  * Streaming text is coalesced into the trailing entry rather than appended as a
@@ -98,6 +102,12 @@ export function reducer(state: UiState, action: UiAction): UiState {
     case 'selectView':
       // Recorded, not just applied — this is what silences the auto-chooser.
       return { ...state, activeView: action.view, userSelectedView: action.view };
+
+    case 'newChat':
+      // Clears the transcript and moves the resume cutoff forward. Tasks stay,
+      // because those runs really happened — but the next message must not
+      // quietly continue the conversation the user just asked to leave.
+      return { ...state, entries: [], chatStartedAt: action.timestamp };
 
     case 'dismissNotice': {
       const { notice: _dismissed, ...rest } = state;

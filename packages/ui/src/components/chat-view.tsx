@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { TimelineEntry } from '../state/store.js';
 import { applyTrigger, triggerAt } from '../state/composer-trigger.js';
 import { ComposerMenu, type MenuItem } from './composer-menu.js';
+import { Markdown } from './markdown.js';
 import { ThinkingBlock } from './thinking-block.js';
 
 interface ChatViewProps {
@@ -12,6 +13,7 @@ interface ChatViewProps {
   readonly engineAvailable: boolean;
   readonly onSubmit: (prompt: string) => void;
   readonly onCancel: () => void;
+  readonly onNewChat: () => void;
   readonly fileResults: readonly string[];
   readonly onSearchFiles: (query: string) => void;
   readonly engine: {
@@ -58,6 +60,7 @@ export function ChatView({
   engineAvailable,
   onSubmit,
   onCancel,
+  onNewChat,
   fileResults,
   onSearchFiles,
   engine,
@@ -107,6 +110,18 @@ export function ChatView({
     }
     pinnedToBottom.current = node.scrollHeight - node.scrollTop - node.clientHeight < 32;
   };
+
+  // Grow with the content up to the CSS max-height. A fixed box makes a
+  // three-line prompt scroll inside itself, which is why typing anything
+  // substantial here felt cramped.
+  useEffect(() => {
+    const node = inputRef.current;
+    if (!node) {
+      return;
+    }
+    node.style.height = 'auto';
+    node.style.height = `${String(node.scrollHeight)}px`;
+  }, [draft]);
 
   useEffect(() => {
     if (pinnedToBottom.current) {
@@ -159,6 +174,13 @@ export function ChatView({
 
   return (
     <div className="panel">
+      {entries.length === 0 ? null : (
+        <div className="chat-bar">
+          <button type="button" className="chat-bar__new" onClick={onNewChat}>
+            + New chat
+          </button>
+        </div>
+      )}
       <div className="scroll" ref={scrollRef} onScroll={onScroll} aria-live="polite">
         {entries.length === 0 ? (
           <p className="empty">
@@ -184,6 +206,10 @@ export function ChatView({
                 // Live while it is the newest thing on screen and a run is
                 // still going: that is exactly when it is worth watching.
                 <ThinkingBlock text={entry.text} live={busy && entry === entries.at(-1)} />
+              ) : entry.kind === 'text' && entry.taskId !== '' ? (
+                // Only Claude's own prose is markdown. The user's prompt is
+                // shown exactly as they typed it, and a tool badge is a label.
+                <Markdown text={entry.text} />
               ) : (
                 entry.text
               )}

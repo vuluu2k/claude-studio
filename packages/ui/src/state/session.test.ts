@@ -64,3 +64,24 @@ describe('resumableSessionId', () => {
     expect(resumableSessionId([task({ id: 'a' }), task({ id: 'b' })])).toBeUndefined();
   });
 });
+
+describe('starting a new chat', () => {
+  it('ignores sessions from before the cutoff', () => {
+    const tasks = [task({ sessionId: 'old', updatedAt: 10 })];
+
+    expect(resumableSessionId(tasks, 50)).toBeUndefined();
+  });
+
+  it('resumes a session created after the cutoff', () => {
+    const tasks = [
+      task({ id: 'a', sessionId: 'old', updatedAt: 10 }),
+      task({ id: 'b', sessionId: 'fresh', updatedAt: 60 }),
+    ];
+
+    expect(resumableSessionId(tasks, 50)).toBe('fresh');
+  });
+
+  it('defaults to considering everything', () => {
+    expect(resumableSessionId([task({ sessionId: 'any', updatedAt: 1 })])).toBe('any');
+  });
+});

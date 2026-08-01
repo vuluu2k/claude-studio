@@ -26,7 +26,7 @@ export function App(): JSX.Element {
 
   const activeTask = useMemo(
     () => state.tasks.find((task) => !isTerminalTaskState(task.state)),
-    [state.tasks],
+    [state.tasks, state.chatStartedAt],
   );
   const busy = activeTask !== undefined || state.pendingRequestId !== undefined;
 
@@ -38,6 +38,10 @@ export function App(): JSX.Element {
   // Stable identities. The composer's search effect depends on this callback,
   // and a fresh arrow every render made it fire on every render rather than
   // when the query actually changed.
+  const newChat = useCallback(() => {
+    dispatch({ type: 'newChat', timestamp: Date.now() });
+  }, []);
+
   const searchFiles = useCallback((query: string) => {
     postToHost({ type: 'webview/searchFiles', query });
   }, []);
@@ -52,7 +56,7 @@ export function App(): JSX.Element {
       dispatch({ type: 'promptSubmitted', requestId, prompt, timestamp: Date.now() });
       // Continue the conversation rather than starting a new one. Without this
       // every message reached a model that had never seen the previous turn.
-      const resumeSessionId = resumableSessionId(state.tasks);
+      const resumeSessionId = resumableSessionId(state.tasks, state.chatStartedAt);
       postToHost({
         type: 'webview/submitPrompt',
         requestId,
@@ -61,7 +65,7 @@ export function App(): JSX.Element {
       });
     },
     // Depends on tasks: the session to continue changes as runs complete.
-    [state.tasks],
+    [state.tasks, state.chatStartedAt],
   );
 
   const cancelTask = useCallback((taskId: string) => {
@@ -132,6 +136,7 @@ export function App(): JSX.Element {
           <ChatView
             fileResults={state.fileResults}
             engine={state.engine}
+            onNewChat={newChat}
             onSearchFiles={searchFiles}
             onEngineSetting={setEngineSetting}
             entries={state.entries}

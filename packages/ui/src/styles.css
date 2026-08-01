@@ -486,3 +486,116 @@ body {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* ---------- model output ---------- */
+
+.md > :first-child {
+  margin-top: 0;
+}
+
+.md > :last-child {
+  margin-bottom: 0;
+}
+
+.md-para {
+  margin: 0 0 0.7em;
+}
+
+.md-heading {
+  margin: 1em 0 0.4em;
+  font-size: 1em;
+  font-weight: 600;
+}
+
+.md-list {
+  margin: 0 0 0.7em;
+  padding-left: 1.3em;
+}
+
+.md-list li {
+  margin-bottom: 0.2em;
+}
+
+.md-code {
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--vscode-textCodeBlock-background);
+  font-family: var(--vscode-editor-font-family);
+  font-size: 0.9em;
+}
+
+/* A code block is the thing people came for: give it a real surface, a language
+   label, and a way to take it away. */
+.md-block {
+  margin: 0 0 0.7em;
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius);
+  overflow: hidden;
+  background: var(--vscode-textCodeBlock-background);
+}
+
+.md-block__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 6px 2px 10px;
+  border-bottom: 1px solid var(--cs-border);
+}
+
+.md-block__lang {
+  font-family: var(--vscode-editor-font-family);
+  font-size: 0.78em;
+  letter-spacing: 0.04em;
+  color: var(--cs-muted);
+}
+
+.md-block__copy {
+  all: unset;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-size: 0.78em;
+  color: var(--cs-muted);
+  cursor: pointer;
+}
+
+.md-block__copy:hover {
+  background: var(--vscode-toolbar-hoverBackground);
+  color: var(--vscode-foreground);
+}
+
+.md-block__copy:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+}
+
+.md-block__code {
+  margin: 0;
+  padding: 8px 10px;
+  overflow-x: auto;
+  font-family: var(--vscode-editor-font-family);
+  font-size: 0.88em;
+  line-height: 1.45;
+}
+
+.chat-bar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 4px 8px 0;
+}
+
+.chat-bar__new {
+  all: unset;
+  padding: 2px 8px;
+  border-radius: 3px;
+  font-size: 0.82em;
+  color: var(--cs-muted);
+  cursor: pointer;
+}
+
+.chat-bar__new:hover {
+  background: var(--vscode-toolbar-hoverBackground);
+  color: var(--vscode-foreground);
+}
+
+.chat-bar__new:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+}

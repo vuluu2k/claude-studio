@@ -20,11 +20,19 @@ import type { TaskSnapshot } from '@claude-studio/shared';
  */
 const UNSAFE_TO_RESUME = new Set<TaskSnapshot['state']>(['cancelled']);
 
-export function resumableSessionId(tasks: readonly TaskSnapshot[]): string | undefined {
+/**
+ * @param since Ignore anything older. "New chat" sets this to now, which is
+ * what makes the button mean what it says: without it the next message would
+ * quietly resume the conversation the user just asked to leave.
+ */
+export function resumableSessionId(tasks: readonly TaskSnapshot[], since = 0): string | undefined {
   return [...tasks]
     .filter(
       (task) =>
-        task.sessionId !== undefined && task.sessionId !== '' && !UNSAFE_TO_RESUME.has(task.state),
+        task.sessionId !== undefined &&
+        task.sessionId !== '' &&
+        task.updatedAt >= since &&
+        !UNSAFE_TO_RESUME.has(task.state),
     )
     .sort((a, b) => b.updatedAt - a.updatedAt)[0]?.sessionId;
 }
