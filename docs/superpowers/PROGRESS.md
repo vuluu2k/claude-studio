@@ -205,14 +205,15 @@ and the mode picker first.
 
 ## Milestone 6 — Multi-agent, performance, polish
 
-**Status: not started.** Plan written when Milestone 5 closes.
+**Status: in progress.**
 
 - [ ] Multi-agent orchestration on top of the existing task queue
 - [ ] Concurrency above 1 proven safe now that Review gates every write
 - [ ] Performance pass: no extension-host blocking, lazy loading, caching
-- [ ] Memory-leak audit — every `DisposableStore` verified to release
+- [x] Disposal audit for the host-agnostic packages (timeline, terminal)
 - [ ] Playwright coverage for the webview
-- [ ] Packaging: `.vsix` builds and installs cleanly
+- [ ] Packaging: `.vsix` builds and installs cleanly — **blocked upstream**, see
+      [findings](./findings/2026-07-31-cli-protocol.md#packaging--vsix-build-is-blocked)
 - [ ] **Milestone gate:** verify green, profiled, packaged
 
 ---

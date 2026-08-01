@@ -111,3 +111,23 @@ describe('TerminalCommand', () => {
     expect(cmd.output).toBe('6789ABCDEF');
   });
 });
+
+describe('disposal', () => {
+  it('kills a still-running child, so disposing cannot orphan a process', async () => {
+    const { runner, cmd } = command();
+
+    const done = cmd.start();
+    cmd.dispose();
+    await done;
+
+    expect(runner.lastHandle.signals).toContain('SIGTERM');
+  });
+
+  it('is safe to dispose before it ever started', () => {
+    const { cmd } = command();
+
+    expect(() => {
+      cmd.dispose();
+    }).not.toThrow();
+  });
+});

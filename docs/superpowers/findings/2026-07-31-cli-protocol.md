@@ -139,3 +139,36 @@ tools it is not watching.
 
 Note also that under `dontAsk` the model reached for `Write` rather than `Edit`.
 An interceptor that watches only `Edit` would miss it.
+
+## Packaging — `.vsix` build is blocked
+
+**Verdict: `vsce package` fails before it reaches this repository's code.**
+
+`@vscode/vsce@3.9.2` runs secretlint before packaging and cannot load its own
+rule modules:
+
+```
+Failed to load rule module: @secretlint/secretlint-rule-preset-recommend
+Error: Failed to load secretlint's rule module:
+  "@secretlint/secretlint-rule-preset-recommend" is not found.
+```
+
+Three things were tried and ruled out as causes:
+
+1. **Not a missing dependency.** Installing
+   `@secretlint/secretlint-rule-preset-recommend` and
+   `@secretlint/secretlint-rule-no-dotenv` into `packages/extension` changed
+   nothing — secretlint resolves rules relative to itself, not to the caller.
+2. **Not this repository's `hoist=false`.** A `public-hoist-pattern` for the
+   `@secretlint` scope did not place the modules where vsce looks.
+3. **Not the local install.** A fresh `npx --yes @vscode/vsce@3.9.2`, which
+   brings its own dependency tree, fails identically.
+
+So the failure is in vsce's own packaging of secretlint, not in anything Claude
+Studio controls. The speculative fixes were reverted rather than left in the
+tree looking like solutions.
+
+**Milestone 6's packaging gate cannot be closed until this is resolved.** Next
+steps for whoever picks it up: try a different vsce major, or `--allow-package-all-secrets`
+(which does not help here — the failure is loading the rules, not finding a
+secret), or file it upstream.

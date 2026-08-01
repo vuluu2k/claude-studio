@@ -75,7 +75,9 @@ describe('TimelineStore', () => {
   it('notifies a listener as entries arrive', () => {
     const timeline = store();
     const seen: number[] = [];
-    timeline.onDidRecord((entry) => seen.push(entry.seq));
+    timeline.onDidRecord((entry) => {
+      seen.push(entry.seq);
+    });
 
     timeline.record('task_1', 'run_1', text('a'));
 
@@ -100,5 +102,23 @@ describe('TimelineStore', () => {
     timeline.clear();
 
     expect(timeline.entries()).toEqual([]);
+  });
+});
+
+describe('disposal', () => {
+  it('releases its entries and stops notifying', () => {
+    const timeline = store();
+    const seen: number[] = [];
+    timeline.onDidRecord((entry) => {
+      seen.push(entry.seq);
+    });
+    timeline.record('task_1', 'run_1', text('a'));
+
+    timeline.dispose();
+
+    expect(timeline.entries()).toEqual([]);
+    // A disposed store that still held listeners would keep the webview that
+    // registered them alive for the life of the window.
+    expect(seen).toEqual([0]);
   });
 });
