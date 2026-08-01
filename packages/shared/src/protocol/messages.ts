@@ -91,6 +91,23 @@ export interface WebviewReviewDecisionMessage {
   readonly decision: ReviewDecisionId;
 }
 
+export interface WebviewSearchFilesMessage {
+  readonly type: 'webview/searchFiles';
+  readonly query: string;
+}
+
+/**
+ * Engine settings the user can change from the composer.
+ *
+ * Values are plain strings rather than the CLI's own unions: `shared` must not
+ * learn about `core`, and the host validates before anything reaches the CLI.
+ */
+export interface WebviewSetEngineSettingMessage {
+  readonly type: 'webview/setEngineSetting';
+  readonly setting: 'model' | 'permissionMode';
+  readonly value: string;
+}
+
 export type WebviewToHostMessage =
   | WebviewReadyMessage
   | WebviewSelectViewMessage
@@ -99,6 +116,8 @@ export type WebviewToHostMessage =
   | WebviewRetryTaskMessage
   | WebviewExecuteCommandMessage
   | WebviewRequestStateMessage
+  | WebviewSearchFilesMessage
+  | WebviewSetEngineSettingMessage
   | WebviewReviewDecisionMessage
   | WebviewLogMessage;
 
@@ -155,6 +174,22 @@ export interface HostReviewChangedMessage {
   readonly files: readonly ReviewFilePayload[];
 }
 
+export interface HostFileResultsMessage {
+  readonly type: 'host/fileResults';
+  /** Workspace-relative paths, already ranked by the host. */
+  readonly files: readonly string[];
+}
+
+export interface HostEngineSettingsMessage {
+  readonly type: 'host/engineSettings';
+  readonly model: string;
+  readonly models: readonly string[];
+  readonly permissionMode: string;
+  readonly permissionModes: readonly string[];
+  /** Slash commands the composer may offer, from the shared catalogue. */
+  readonly commands: readonly { readonly name: string; readonly description: string }[];
+}
+
 export type HostToWebviewMessage =
   | HostInitMessage
   | HostViewChangedMessage
@@ -162,6 +197,8 @@ export type HostToWebviewMessage =
   | HostEngineEventMessage
   | HostRunFinishedMessage
   | HostTasksChangedMessage
+  | HostFileResultsMessage
+  | HostEngineSettingsMessage
   | HostReviewChangedMessage
   | HostNoticeMessage;
 

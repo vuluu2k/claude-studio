@@ -325,3 +325,36 @@ describe('thinking', () => {
     expect(state.entries).toHaveLength(2);
   });
 });
+
+describe('composer data from the host', () => {
+  it('starts with nothing offered', () => {
+    expect(initialState.fileResults).toEqual([]);
+    expect(initialState.engine.models).toEqual([]);
+  });
+
+  it('takes file results wholesale, so a stale query cannot linger', () => {
+    const state = applyAll([
+      { type: 'host/fileResults', files: ['src/a.ts', 'src/b.ts'] },
+      { type: 'host/fileResults', files: ['src/c.ts'] },
+    ]);
+
+    expect(state.fileResults).toEqual(['src/c.ts']);
+  });
+
+  it('records the engine settings the composer needs', () => {
+    const state = applyAll([
+      {
+        type: 'host/engineSettings',
+        model: 'sonnet',
+        models: ['opus', 'sonnet'],
+        permissionMode: 'manual',
+        permissionModes: ['plan', 'manual'],
+        commands: [{ name: 'review', description: 'Critique the code' }],
+      },
+    ]);
+
+    expect(state.engine.model).toBe('sonnet');
+    expect(state.engine.permissionModes).toHaveLength(2);
+    expect(state.engine.commands[0]?.name).toBe('review');
+  });
+});

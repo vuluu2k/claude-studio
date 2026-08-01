@@ -2,6 +2,8 @@ import type { JSX } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
 import type { TimelineEntry } from '../state/store.js';
+import { applyTrigger, triggerAt } from '../state/composer-trigger.js';
+import { ComposerMenu, type MenuItem } from './composer-menu.js';
 import { ThinkingBlock } from './thinking-block.js';
 
 interface ChatViewProps {
@@ -10,6 +12,16 @@ interface ChatViewProps {
   readonly engineAvailable: boolean;
   readonly onSubmit: (prompt: string) => void;
   readonly onCancel: () => void;
+  readonly fileResults: readonly string[];
+  readonly onSearchFiles: (query: string) => void;
+  readonly engine: {
+    readonly model: string;
+    readonly models: readonly string[];
+    readonly permissionMode: string;
+    readonly permissionModes: readonly string[];
+    readonly commands: readonly { readonly name: string; readonly description: string }[];
+  };
+  readonly onEngineSetting: (setting: 'model' | 'permissionMode', value: string) => void;
 }
 
 export function ChatView({
@@ -18,8 +30,44 @@ export function ChatView({
   engineAvailable,
   onSubmit,
   onCancel,
+  fileResults,
+  onSearchFiles,
+  engine,
+  onEngineSetting,
 }: ChatViewProps): JSX.Element {
   const [draft, setDraft] = useState('');
+  const [caret, setCaret] = useState(0);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [dismissed, setDismissed] = useState(false);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  const trigger = dismissed ? triggerAt('', 0) : triggerAt(draft, caret);
+  const items: readonly MenuItem[] =
+    trigger.kind === 'command'
+      ? engine.commands
+          .filter((command) => command.name.startsWith(trigger.query))
+          .map((command) => ({ value: command.name, detail: command.description }))
+      : trigger.kind === 'file'
+        ? fileResults.slice(0, 12).map((path) => ({ value: path }))
+        : [];
+
+  // Ask the host for matches as the query changes. The host ranks; the webview
+  // has no filesystem access of its own.
+  useEffect(() => {
+    if (trigger.kind === 'file') {
+      onSearchFiles(trigger.query);
+    }
+  }, [trigger.kind, trigger.query, onSearchFiles]);
+
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [trigger.kind, trigger.query]);
+
+  const pick = (value: string): void => {
+    setDraft(applyTrigger(draft, trigger, value));
+    setDismissed(false);
+    inputRef.current?.focus();
+  };
   const scrollRef = useRef<HTMLDivElement>(null);
   const pinnedToBottom = useRef(true);
 
@@ -48,6 +96,32 @@ export function ChatView({
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>): void => {
+    // While the menu is open it owns the navigation keys, so Enter completes a
+    // suggestion rather than sending a half-typed `@src/sto`.
+    if (items.length > 0) {
+      const active = items[activeIndex];
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        setActiveIndex((index) => (index + 1) % items.length);
+        return;
+      }
+      if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        setActiveIndex((index) => (index - 1 + items.length) % items.length);
+        return;
+      }
+      if ((event.key === 'Enter' || event.key === 'Tab') && active !== undefined) {
+        event.preventDefault();
+        pick(active.value);
+        return;
+      }
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setDismissed(true);
+        return;
+      }
+    }
+
     // Enter sends; Shift+Enter and Cmd/Ctrl+Enter insert a newline.
     if (event.key === 'Enter' && !event.shiftKey && !event.metaKey && !event.ctrlKey) {
       event.preventDefault();
@@ -90,7 +164,9 @@ export function ChatView({
       </div>
 
       <div className="composer">
+        <ComposerMenu items={items} activeIndex={activeIndex} onPick={pick} />
         <textarea
+          ref={inputRef}
           className="composer__input"
           placeholder={
             engineAvailable ? 'Ask Claude…' : 'Claude Code CLI not available — check Settings'
@@ -99,12 +175,50 @@ export function ChatView({
           disabled={!engineAvailable}
           onChange={(event) => {
             setDraft(event.target.value);
+            setCaret(event.target.selectionStart);
+            setDismissed(false);
+          }}
+          onKeyUp={(event) => {
+            setCaret(event.currentTarget.selectionStart);
+          }}
+          onClick={(event) => {
+            setCaret(event.currentTarget.selectionStart);
           }}
           onKeyDown={onKeyDown}
           aria-label="Prompt"
         />
         <div className="composer__row">
-          <span className="composer__hint">Enter to send · Shift+Enter for a new line</span>
+          <label className="composer__select">
+            <span className="visually-hidden">Model</span>
+            <select
+              value={engine.model}
+              onChange={(event) => {
+                onEngineSetting('model', event.target.value);
+              }}
+            >
+              {engine.models.map((model) => (
+                <option key={model} value={model}>
+                  {model === '' ? 'CLI default' : model}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="composer__select">
+            <span className="visually-hidden">Permission mode</span>
+            <select
+              value={engine.permissionMode}
+              onChange={(event) => {
+                onEngineSetting('permissionMode', event.target.value);
+              }}
+            >
+              {engine.permissionModes.map((mode) => (
+                <option key={mode} value={mode}>
+                  {mode}
+                </option>
+              ))}
+            </select>
+          </label>
+          <span className="composer__hint">/ commands · @ files · Enter to send</span>
           {busy ? (
             <button type="button" className="button button--ghost" onClick={onCancel}>
               Cancel

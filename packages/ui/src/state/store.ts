@@ -49,6 +49,16 @@ export interface UiState {
    * sidebar that jumps elsewhere is rude rather than helpful.
    */
   readonly userSelectedView?: SidebarViewId;
+  /** File paths matching the current @-query. */
+  readonly fileResults: readonly string[];
+  /** Engine settings the composer can change. Empty until the host reports them. */
+  readonly engine: {
+    readonly model: string;
+    readonly models: readonly string[];
+    readonly permissionMode: string;
+    readonly permissionModes: readonly string[];
+    readonly commands: readonly { readonly name: string; readonly description: string }[];
+  };
 }
 
 /**
@@ -63,6 +73,8 @@ export const initialState: UiState = {
   tasks: [],
   entries: [],
   review: [],
+  fileResults: [],
+  engine: { model: '', models: [], permissionMode: '', permissionModes: [], commands: [] },
 };
 
 export type UiAction =
@@ -140,6 +152,21 @@ function applyHostMessage(state: UiState, message: HostToWebviewMessage): UiStat
         return state;
       }
       return { ...state, notice: { severity: 'error', message: message.errorMessage } };
+
+    case 'host/fileResults':
+      return { ...state, fileResults: message.files };
+
+    case 'host/engineSettings':
+      return {
+        ...state,
+        engine: {
+          model: message.model,
+          models: message.models,
+          permissionMode: message.permissionMode,
+          permissionModes: message.permissionModes,
+          commands: message.commands,
+        },
+      };
 
     case 'host/reviewChanged':
       return { ...state, review: message.files };

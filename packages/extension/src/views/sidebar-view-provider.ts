@@ -36,6 +36,16 @@ export interface SidebarViewProviderDeps {
   readonly getCapabilities: () => HostCapabilities;
   /** Applies a review decision. Injected so the provider stays a transport. */
   readonly decideReview: (decision: ReviewDecisionId, path?: string) => void;
+  /** Ranked workspace-relative paths for an @-mention query. */
+  readonly searchFiles: (query: string) => Promise<readonly string[]>;
+  readonly setEngineSetting: (setting: 'model' | 'permissionMode', value: string) => void;
+  readonly getEngineSettings: () => {
+    readonly model: string;
+    readonly models: readonly string[];
+    readonly permissionMode: string;
+    readonly permissionModes: readonly string[];
+    readonly commands: readonly { readonly name: string; readonly description: string }[];
+  };
 }
 
 export class SidebarViewProvider implements vscode.WebviewViewProvider, vscode.Disposable {
@@ -160,6 +170,19 @@ export class SidebarViewProvider implements vscode.WebviewViewProvider, vscode.D
         return;
       }
 
+      case 'webview/searchFiles': {
+        void this.#deps.searchFiles(message.query).then((files) => {
+          this.#post({ type: 'host/fileResults', files });
+        });
+        return;
+      }
+
+      case 'webview/setEngineSetting': {
+        this.#deps.setEngineSetting(message.setting, message.value);
+        this.#post({ type: 'host/engineSettings', ...this.#deps.getEngineSettings() });
+        return;
+      }
+
       case 'webview/reviewDecision': {
         // The provider does not own review state; it forwards and lets the
         // Composer publish whatever the new truth is.
@@ -169,6 +192,7 @@ export class SidebarViewProvider implements vscode.WebviewViewProvider, vscode.D
 
       case 'webview/requestState': {
         this.#post({ type: 'host/tasksChanged', tasks: this.#deps.taskQueue.snapshots });
+        this.#post({ type: 'host/engineSettings', ...this.#deps.getEngineSettings() });
         return;
       }
 

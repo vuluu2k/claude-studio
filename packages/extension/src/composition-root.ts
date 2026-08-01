@@ -8,6 +8,8 @@
 
 import {
   CliClaudeEngine,
+  CLI_PERMISSION_MODES,
+  isCliPermissionMode,
   CommandBus,
   NodeProcessRunner,
   ServiceContainer,
@@ -17,6 +19,7 @@ import {
 } from '@claude-studio/core';
 import { ContextEngine } from '@claude-studio/context';
 import {
+  CHAT_COMMANDS,
   type Clock,
   type HostCapabilities,
   type IdGenerator,
@@ -27,6 +30,14 @@ import {
   type EngineAvailability,
 } from '@claude-studio/shared';
 import * as vscode from 'vscode';
+
+/**
+ * Model aliases offered in the composer.
+ *
+ * The empty string means "let the CLI decide", which is the honest default: the
+ * CLI knows which model it is currently on better than a hardcoded list does.
+ */
+const MODEL_CHOICES: readonly string[] = ['', 'opus', 'sonnet', 'haiku'];
 
 import { registerChatParticipant } from './chat/participant.js';
 import { Composer } from './edits/composer.js';
@@ -51,6 +62,7 @@ import { recordBroadcastsInTimeline } from './runtime/timeline-recorder.js';
 import { OutputChannelLogger } from './vscode/output-channel-logger.js';
 import {
   affectsStudioConfiguration,
+  CONFIG_SECTION,
   readConfiguration,
   type StudioConfiguration,
 } from './vscode/configuration.js';
@@ -205,6 +217,35 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
     decideReview: (decision, path) => {
       void composer.decide(decision, path);
     },
+    searchFiles: async (query) => {
+      // The host searches; the webview has no filesystem of its own. Excluding
+      // node_modules matters more than it looks — without it the first twelve
+      // results for almost any query are dependencies.
+      const pattern = query === '' ? '**/*' : `**/*${query}*`;
+      const found = await vscode.workspace.findFiles(pattern, '**/node_modules/**', 50);
+      return found.map((uri) => vscode.workspace.asRelativePath(uri, false)).sort();
+    },
+    setEngineSetting: (setting, value) => {
+      if (setting === 'model') {
+        void vscode.workspace
+          .getConfiguration(CONFIG_SECTION)
+          .update('engine.model', value, vscode.ConfigurationTarget.Workspace);
+        return;
+      }
+      if (isCliPermissionMode(value)) {
+        modeStatusBar.set(value);
+      }
+    },
+    getEngineSettings: () => ({
+      model: configuration.engine.model,
+      models: MODEL_CHOICES,
+      permissionMode: modeStatusBar.current(),
+      permissionModes: [...CLI_PERMISSION_MODES],
+      commands: CHAT_COMMANDS.map((command) => ({
+        name: command.name,
+        description: command.description,
+      })),
+    }),
     getCapabilities: (): HostCapabilities => ({
       protocolVersion: PROTOCOL_VERSION,
       extensionVersion: readExtensionVersion(context),

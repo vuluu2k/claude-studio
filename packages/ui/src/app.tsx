@@ -106,6 +106,14 @@ export function App(): JSX.Element {
       case 'chat':
         return (
           <ChatView
+            fileResults={state.fileResults}
+            engine={state.engine}
+            onSearchFiles={(query) => {
+              postToHost({ type: 'webview/searchFiles', query });
+            }}
+            onEngineSetting={(setting, value) => {
+              postToHost({ type: 'webview/setEngineSetting', setting, value });
+            }}
             entries={state.entries}
             busy={busy}
             engineAvailable={state.capabilities?.engine.available ?? false}

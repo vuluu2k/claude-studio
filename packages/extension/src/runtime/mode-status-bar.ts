@@ -58,6 +58,8 @@ export interface ModeStatusBarDeps {
 
 export interface ModeStatusBar extends vscode.Disposable {
   current(): CliPermissionMode;
+  /** Sets the mode from another surface, e.g. the composer dropdown. */
+  set(mode: CliPermissionMode): void;
 }
 
 export function registerModeStatusBar(deps: ModeStatusBarDeps): ModeStatusBar {
@@ -127,6 +129,14 @@ export function registerModeStatusBar(deps: ModeStatusBarDeps): ModeStatusBar {
 
   return {
     current: () => current,
+    set: (mode) => {
+      current = mode;
+      render();
+      void deps.context.workspaceState.update(
+        WORKSPACE_STATE_KEY,
+        PERSISTABLE_MODES.has(mode) ? mode : undefined,
+      );
+    },
     dispose: () => {
       store.dispose();
     },
