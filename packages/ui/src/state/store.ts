@@ -91,7 +91,14 @@ export type UiAction =
     }
   | { readonly type: 'selectView'; readonly view: SidebarViewId }
   | { readonly type: 'dismissNotice' }
-  | { readonly type: 'newChat'; readonly timestamp: number };
+  | { readonly type: 'newChat'; readonly timestamp: number }
+  | {
+      /** Re-runs from an earlier turn, discarding everything after it. */
+      readonly type: 'rewindTo';
+      readonly entryId: string;
+      readonly prompt: string;
+      readonly timestamp: number;
+    };
 
 /**
  * Streaming text is coalesced into the trailing entry rather than appended as a
@@ -108,6 +115,24 @@ export function reducer(state: UiState, action: UiAction): UiState {
       // because those runs really happened — but the next message must not
       // quietly continue the conversation the user just asked to leave.
       return { ...state, entries: [], chatStartedAt: action.timestamp };
+
+    case 'rewindTo': {
+      const at = state.entries.findIndex((entry) => entry.id === action.entryId);
+      const target = state.entries[at];
+      if (target === undefined) {
+        return state;
+      }
+      // Everything after the rewind point is discarded, and the edited prompt
+      // replaces the turn itself. Keeping the old text would leave a
+      // transcript that no longer describes what was actually asked.
+      return {
+        ...state,
+        entries: [
+          ...state.entries.slice(0, at),
+          { ...target, text: action.prompt, timestamp: action.timestamp },
+        ],
+      };
+    }
 
     case 'dismissNotice': {
       const { notice: _dismissed, ...rest } = state;

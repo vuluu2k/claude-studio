@@ -13,6 +13,14 @@ import { useState } from 'react';
  * completion: the user's own toggle must survive the answer landing, and an
  * effect racing their click is exactly how that breaks.
  */
+/** Rough, on purpose: an exact line count is precision nobody asked for. */
+function durationWord(lines: number): string {
+  if (lines <= 3) {
+    return 'briefly';
+  }
+  return lines <= 12 ? 'for a while' : 'at length';
+}
+
 export function ThinkingBlock({
   text,
   live,
@@ -35,11 +43,11 @@ export function ThinkingBlock({
           setOverride(!expanded);
         }}
       >
-        <span className="thinking__chevron" aria-hidden="true">
-          {expanded ? '▾' : '▸'}
-        </span>
+        {/* "Thought briefly" reads as a footnote; a chevron and a line count
+            read as a control the user is expected to operate. It is still
+            clickable — it just does not ask to be. */}
         <span className="thinking__label">
-          {live ? 'Thinking…' : `Thought for ${String(lines)} line${lines === 1 ? '' : 's'}`}
+          {live ? 'Thinking' : 'Thought'} <em>{live ? '…' : durationWord(lines)}</em>
         </span>
       </button>
       {expanded ? <div className="thinking__body">{text}</div> : null}

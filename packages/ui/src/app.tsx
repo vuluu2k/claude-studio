@@ -41,6 +41,17 @@ export function App(): JSX.Element {
   // Stable identities. The composer's search effect depends on this callback,
   // and a fresh arrow every render made it fire on every render rather than
   // when the query actually changed.
+  const rewind = useCallback((entryId: string, prompt: string) => {
+    const timestamp = Date.now();
+    dispatch({ type: 'rewindTo', entryId, prompt, timestamp });
+    const requestId = crypto.randomUUID();
+    dispatch({ type: 'promptSubmitted', requestId, prompt, timestamp });
+    // Deliberately no resumeSessionId. Rewinding means the later turns did
+    // not happen; resuming a session that still remembers them would put the
+    // model and the transcript in disagreement.
+    postToHost({ type: 'webview/submitPrompt', requestId, prompt });
+  }, []);
+
   const newChat = useCallback(() => {
     dispatch({ type: 'newChat', timestamp: Date.now() });
   }, []);
@@ -141,6 +152,7 @@ export function App(): JSX.Element {
             engine={state.engine}
             onNewChat={newChat}
             busySince={busySince}
+            onRewind={rewind}
             onSearchFiles={searchFiles}
             onEngineSetting={setEngineSetting}
             entries={state.entries}

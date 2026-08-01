@@ -358,3 +358,52 @@ describe('composer data from the host', () => {
     expect(state.engine.commands[0]?.name).toBe('review');
   });
 });
+
+describe('rewinding to an earlier turn', () => {
+  const withThree = () =>
+    applyAll([
+      engineEvent({ kind: 'text', text: 'answer one' }, 1),
+      engineEvent({ kind: 'text', text: 'answer two' }, 2, 'task_2'),
+    ]);
+
+  it('discards everything after the turn being rewound to', () => {
+    const start = withThree();
+    const first = start.entries[0]!;
+
+    const state = reducer(start, {
+      type: 'rewindTo',
+      entryId: first.id,
+      prompt: 'asked differently',
+      timestamp: 99,
+    });
+
+    expect(state.entries).toHaveLength(1);
+  });
+
+  it('replaces the turn text, so the transcript matches what was asked', () => {
+    const start = withThree();
+    const first = start.entries[0]!;
+
+    const state = reducer(start, {
+      type: 'rewindTo',
+      entryId: first.id,
+      prompt: 'asked differently',
+      timestamp: 99,
+    });
+
+    expect(state.entries[0]?.text).toBe('asked differently');
+  });
+
+  it('ignores a rewind to an entry that is gone', () => {
+    const start = withThree();
+
+    const state = reducer(start, {
+      type: 'rewindTo',
+      entryId: 'never-existed',
+      prompt: 'x',
+      timestamp: 99,
+    });
+
+    expect(state.entries).toHaveLength(start.entries.length);
+  });
+});

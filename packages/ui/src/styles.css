@@ -203,13 +203,10 @@ body {
 /* The speaker, stated once and quietly. Without it every turn reads as one
    continuous monologue, which is the single biggest thing making this hard to
    scan. */
+/* Kept for the assistant only, and only at the start of a turn. The bubble
+   already says which turns are the user's. */
 .entry__who {
-  display: block;
-  margin-bottom: var(--cs-tight);
-  font-size: 0.78em;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--cs-muted);
+  display: none;
 }
 
 @keyframes cs-fade {
@@ -219,11 +216,17 @@ body {
   }
 }
 
+/* The user's turn is a filled bubble. It reads as "this is the thing you said"
+   without needing a label, which is why Cursor can drop speaker names entirely. */
 .entry--local {
-  padding: 6px 10px;
-  border-left: 2px solid var(--vscode-focusBorder);
-  background: var(--vscode-textBlockQuote-background);
-  border-radius: 0 var(--cs-radius) var(--cs-radius) 0;
+  padding: 9px 13px;
+  border-radius: 9px;
+  background: var(--vscode-input-background);
+  cursor: text;
+}
+
+.entry--local:hover {
+  outline: 1px solid var(--cs-border);
 }
 
 .entry--tool_use,
@@ -263,14 +266,14 @@ body {
   display: flex;
   flex-direction: column;
   margin: var(--cs-gap);
-  border: 1px solid var(--vscode-input-border, var(--cs-border));
-  border-radius: var(--cs-radius);
+  border: 1px solid transparent;
+  border-radius: 10px;
   background: var(--vscode-input-background);
   transition: border-color var(--cs-motion);
 }
 
 .composer:focus-within {
-  border-color: var(--vscode-focusBorder);
+  border-color: var(--cs-border);
 }
 
 .composer__input {
@@ -294,8 +297,7 @@ body {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 6px 5px 8px;
-  border-top: 1px solid var(--cs-border);
+  padding: 4px 6px 6px 8px;
 }
 
 /* The hint is the first thing to go when the sidebar is narrow: the selects
@@ -390,9 +392,7 @@ body {
 
 /* Reasoning, folded away once the answer lands. */
 .thinking {
-  border-left: 2px solid var(--vscode-panel-border);
-  padding-left: 8px;
-  margin: 2px 0;
+  margin: 0 0 var(--cs-tight);
 }
 
 .thinking__toggle {
@@ -416,9 +416,20 @@ body {
 
 .thinking__body {
   white-space: pre-wrap;
-  color: var(--vscode-descriptionForeground);
+  color: var(--cs-muted);
   font-size: 0.95em;
-  margin-top: 4px;
+  margin: 4px 0 0;
+  padding-left: 10px;
+  border-left: 1px solid var(--cs-border);
+}
+
+.thinking__label {
+  color: var(--vscode-foreground);
+}
+
+.thinking__label em {
+  font-style: normal;
+  color: var(--cs-muted);
 }
 
 /* The / and @ menu. Sits above the input, keyboard-driven. */
@@ -467,15 +478,6 @@ body {
 
 .composer-menu__item.is-active .composer-menu__detail {
   color: inherit;
-}
-
-.composer__select select {
-  background: transparent;
-  color: var(--vscode-descriptionForeground);
-  border: 1px solid var(--vscode-panel-border);
-  border-radius: 3px;
-  font-size: 0.85em;
-  padding: 1px 4px;
 }
 
 .visually-hidden {
@@ -674,5 +676,142 @@ body {
 }
 
 .live__cancel:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+}
+
+/* ---------- pill picker ---------- */
+
+.pill {
+  position: relative;
+}
+
+.pill__trigger {
+  all: unset;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.85em;
+  color: var(--cs-muted);
+  cursor: pointer;
+}
+
+.pill__trigger--filled {
+  background: var(--vscode-badge-background);
+  color: var(--vscode-badge-foreground);
+}
+
+.pill__trigger:hover {
+  color: var(--vscode-foreground);
+}
+
+.pill__trigger:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
+
+.pill__chevron {
+  font-size: 0.9em;
+  opacity: 0.7;
+}
+
+.pill__menu {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 10;
+  min-width: 140px;
+  max-height: 240px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border-radius: var(--cs-radius);
+  background: var(--vscode-dropdown-background, var(--vscode-editorWidget-background));
+  color: var(--vscode-dropdown-foreground, var(--vscode-foreground));
+  box-shadow: 0 4px 14px rgb(0 0 0 / 35%);
+}
+
+.pill__menu:focus-visible {
+  outline: none;
+}
+
+.pill__option {
+  all: unset;
+  display: block;
+  width: 100%;
+  padding: 4px 8px;
+  border-radius: 3px;
+  font-size: 0.9em;
+  cursor: pointer;
+}
+
+.pill__option.is-active {
+  background: var(--vscode-list-activeSelectionBackground);
+  color: var(--vscode-list-activeSelectionForeground);
+}
+
+/* ---------- rewind ---------- */
+
+.rewind {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rewind__input {
+  width: 100%;
+  min-height: 40px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--vscode-input-foreground);
+  font: inherit;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.rewind__input:focus {
+  outline: none;
+}
+
+.rewind__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Stated plainly. Discarding replies is not something to discover afterwards. */
+.rewind__warn {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.78em;
+  color: var(--cs-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rewind__action {
+  all: unset;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.82em;
+  color: var(--cs-muted);
+  cursor: pointer;
+}
+
+.rewind__action:hover {
+  color: var(--vscode-foreground);
+  background: var(--vscode-toolbar-hoverBackground);
+}
+
+.rewind__action--go {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+
+.rewind__action:focus-visible {
   outline: 1px solid var(--vscode-focusBorder);
 }

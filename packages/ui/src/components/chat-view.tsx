@@ -6,6 +6,7 @@ import { applyTrigger, triggerAt } from '../state/composer-trigger.js';
 import { ComposerMenu, type MenuItem } from './composer-menu.js';
 import { LiveStatus } from './live-status.js';
 import { Markdown } from './markdown.js';
+import { PillSelect } from './pill-select.js';
 import { ThinkingBlock } from './thinking-block.js';
 
 interface ChatViewProps {
@@ -17,6 +18,8 @@ interface ChatViewProps {
   readonly onNewChat: () => void;
   /** When the active run began, for the elapsed counter. */
   readonly busySince: number;
+  /** Re-runs from an earlier turn with edited text, discarding what followed. */
+  readonly onRewind: (entryId: string, prompt: string) => void;
   readonly fileResults: readonly string[];
   readonly onSearchFiles: (query: string) => void;
   readonly engine: {
@@ -65,6 +68,7 @@ export function ChatView({
   onCancel,
   onNewChat,
   busySince,
+  onRewind,
   fileResults,
   onSearchFiles,
   engine,
@@ -74,6 +78,8 @@ export function ChatView({
   const [caret, setCaret] = useState(0);
   const [activeIndex, setActiveIndex] = useState(0);
   const [dismissed, setDismissed] = useState(false);
+  /** The turn currently being edited in place, if any. */
+  const [editing, setEditing] = useState<{ id: string; text: string } | undefined>(undefined);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   const trigger = dismissed ? triggerAt('', 0) : triggerAt(draft, caret);
@@ -196,6 +202,13 @@ export function ChatView({
           entries.map((entry, index) => (
             <div
               key={entry.id}
+              onClick={
+                entry.kind === 'text' && entry.taskId === '' && editing === undefined
+                  ? () => {
+                      setEditing({ id: entry.id, text: entry.text });
+                    }
+                  : undefined
+              }
               className={[
                 'entry',
                 `entry--${entry.kind}`,
@@ -206,7 +219,24 @@ export function ChatView({
                 .join(' ')}
             >
               {speakerFor(entry, index, entries)}
-              {entry.kind === 'thinking' ? (
+              {entry.kind === 'text' && entry.taskId === '' && editing?.id === entry.id ? (
+                <RewindEditor
+                  value={editing.text}
+                  onChange={(text) => {
+                    setEditing({ id: entry.id, text });
+                  }}
+                  onCancel={() => {
+                    setEditing(undefined);
+                  }}
+                  onSend={() => {
+                    const prompt = editing.text.trim();
+                    setEditing(undefined);
+                    if (prompt !== '') {
+                      onRewind(entry.id, prompt);
+                    }
+                  }}
+                />
+              ) : entry.kind === 'thinking' ? (
                 // Live while it is the newest thing on screen and a run is
                 // still going: that is exactly when it is worth watching.
                 <ThinkingBlock text={entry.text} live={busy && entry === entries.at(-1)} />
@@ -229,7 +259,9 @@ export function ChatView({
           ref={inputRef}
           className="composer__input"
           placeholder={
-            engineAvailable ? 'Ask Claude…' : 'Claude Code CLI not available — check Settings'
+            engineAvailable
+              ? 'Ask, / for commands, @ for files'
+              : 'Claude Code CLI not available — check Settings'
           }
           value={draft}
           disabled={!engineAvailable}
@@ -248,37 +280,27 @@ export function ChatView({
           aria-label="Prompt"
         />
         <div className="composer__row">
-          <label className="composer__select">
-            <span className="visually-hidden">Model</span>
-            <select
-              value={engine.model}
-              onChange={(event) => {
-                onEngineSetting('model', event.target.value);
-              }}
-            >
-              {engine.models.map((model) => (
-                <option key={model} value={model}>
-                  {model === '' ? 'CLI default' : model}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="composer__select">
-            <span className="visually-hidden">Permission mode</span>
-            <select
-              value={engine.permissionMode}
-              onChange={(event) => {
-                onEngineSetting('permissionMode', event.target.value);
-              }}
-            >
-              {engine.permissionModes.map((mode) => (
-                <option key={mode} value={mode}>
-                  {mode}
-                </option>
-              ))}
-            </select>
-          </label>
-          <span className="composer__hint">/ commands · @ files · Enter to send</span>
+          <PillSelect
+            label="Permission mode"
+            value={engine.permissionMode}
+            options={engine.permissionModes.map((mode) => ({ value: mode, label: mode }))}
+            onChange={(value) => {
+              onEngineSetting('permissionMode', value);
+            }}
+            filled
+          />
+          <PillSelect
+            label="Model"
+            value={engine.model}
+            options={engine.models.map((model) => ({
+              value: model,
+              label: model === '' ? 'Auto' : model,
+            }))}
+            onChange={(value) => {
+              onEngineSetting('model', value);
+            }}
+          />
+          <span className="composer__hint" />
 
           <button
             type="button"
@@ -289,6 +311,58 @@ export function ChatView({
             Send
           </button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * An earlier turn, reopened for editing.
+ *
+ * Cursor's rewind is not a separate restore button; the message itself becomes
+ * the input again. That is why it reads as going back rather than as issuing a
+ * command — you are standing where you stood, about to say something else.
+ */
+function RewindEditor({
+  value,
+  onChange,
+  onCancel,
+  onSend,
+}: {
+  readonly value: string;
+  readonly onChange: (text: string) => void;
+  readonly onCancel: () => void;
+  readonly onSend: () => void;
+}): JSX.Element {
+  return (
+    <div className="rewind">
+      <textarea
+        className="rewind__input"
+        value={value}
+        autoFocus
+        aria-label="Edit this message and run again"
+        onChange={(event) => {
+          onChange(event.target.value);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            onCancel();
+          }
+          if (event.key === 'Enter' && !event.shiftKey) {
+            event.preventDefault();
+            onSend();
+          }
+        }}
+      />
+      <div className="rewind__row">
+        <span className="rewind__warn">Runs again from here. Later replies are discarded.</span>
+        <button type="button" className="rewind__action" onClick={onCancel}>
+          Cancel
+        </button>
+        <button type="button" className="rewind__action rewind__action--go" onClick={onSend}>
+          Run
+        </button>
       </div>
     </div>
   );
