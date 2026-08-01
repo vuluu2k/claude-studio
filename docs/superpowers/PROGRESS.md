@@ -140,7 +140,7 @@ Entirely read-only. No hard rule changes in this milestone.
 
 - [ ] Chat participant via `vscode.chat.createChatParticipant`
 - [x] A `reference` context kind that outranks everything the machine noticed
-- [ ] `ChatPromptReference` → highest-priority `ContextItem` — @-mention is a context
+- [x] `ChatPromptReference` → highest-priority `ContextItem` — @-mention is a context
       source, not a second system
 - [ ] Slash commands: static Studio set in the manifest, CLI commands forwarded verbatim
 - [ ] `definitions.test.ts` extended to cover `chatParticipants[].commands`
