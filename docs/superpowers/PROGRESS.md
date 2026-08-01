@@ -144,9 +144,9 @@ Entirely read-only. No hard rule changes in this milestone.
       source, not a second system
 - [x] Slash command catalogue in `shared`, contributed by the manifest
 - [x] `definitions.test.ts` extended to cover `chatParticipants[].commands`
-- [ ] Permission mode picker in the status bar; `plan`/`manual`/`acceptEdits` persist,
-      `auto`/`dontAsk`/`bypassPermissions` are session-only
-- [ ] Git checkpoints through `IProcessRunner` (`git stash create`)
+- [x] Permission mode **policy** — which persist, which need a restore point (pure)
+- [ ] Permission mode **picker** in the status bar _(blocked on V3, Task 6)_
+- [x] Git checkpoints through `IProcessRunner` (`git stash create`)
 - [ ] **Milestone gate:** verify green, nothing in this milestone can write a file
 
 ---
