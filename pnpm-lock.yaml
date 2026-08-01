@@ -47,6 +47,9 @@ importers:
 
   packages/extension:
     dependencies:
+      '@claude-studio/context':
+        specifier: workspace:*
+        version: link:../context
       '@claude-studio/core':
         specifier: workspace:*
         version: link:../core

@@ -231,6 +231,7 @@
     }
   },
   "dependencies": {
+    "@claude-studio/context": "workspace:*",
     "@claude-studio/core": "workspace:*",
     "@claude-studio/shared": "workspace:*"
   },
