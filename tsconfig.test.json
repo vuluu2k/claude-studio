@@ -10,5 +10,9 @@
     "incremental": false,
     "types": ["node"]
   },
-  "include": ["packages/shared/src/**/*.ts", "packages/core/src/**/*.ts"]
+  "include": [
+    "packages/shared/src/**/*.ts",
+    "packages/core/src/**/*.ts",
+    "packages/context/src/**/*.ts"
+  ]
 }

@@ -113,7 +113,7 @@ Cursor interaction layer. Its outlines are preserved at the bottom of the contex
   - [x] V2 — CLI slash commands pass through verbatim; no work required
   - [ ] V3 — chat participant registration and the real `engines.vscode` floor _(needs a human at F5)_
   - [x] V4 — mode behaviour table; `manual` must back Cmd+K, and the interceptor must watch `Write` too
-- [ ] Task 1 — `packages/context`: types, `IContextSource`, token estimation
+- [x] Task 1 — `packages/context`: types, `IContextSource`, token estimation
 - [ ] Task 2 — `packages/context`: ranking (pure, table-driven weights)
 - [ ] Task 3 — `packages/context`: budget enforcement and rendering
 - [ ] Task 4 — `ContextEngine` orchestrator with source timeout isolation

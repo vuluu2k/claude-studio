@@ -74,7 +74,7 @@ export default tseslint.config(
   },
   {
     // The extension host is the only place allowed to talk to the vscode API.
-    files: ['packages/shared/**/*.ts', 'packages/core/**/*.ts'],
+    files: ['packages/shared/**/*.ts', 'packages/core/**/*.ts', 'packages/context/**/*.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -83,7 +83,7 @@ export default tseslint.config(
             {
               name: 'vscode',
               message:
-                'shared/ and core/ must stay host-agnostic. Depend on an interface and let packages/extension supply the vscode-backed implementation.',
+                'shared/, core/ and context/ must stay host-agnostic. Depend on an interface and let packages/extension supply the vscode-backed implementation.',
             },
           ],
         },
