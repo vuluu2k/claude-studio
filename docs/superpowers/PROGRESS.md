@@ -142,8 +142,8 @@ Entirely read-only. No hard rule changes in this milestone.
 - [x] A `reference` context kind that outranks everything the machine noticed
 - [x] `ChatPromptReference` → highest-priority `ContextItem` — @-mention is a context
       source, not a second system
-- [ ] Slash commands: static Studio set in the manifest, CLI commands forwarded verbatim
-- [ ] `definitions.test.ts` extended to cover `chatParticipants[].commands`
+- [x] Slash command catalogue in `shared`, contributed by the manifest
+- [x] `definitions.test.ts` extended to cover `chatParticipants[].commands`
 - [ ] Permission mode picker in the status bar; `plan`/`manual`/`acceptEdits` persist,
       `auto`/`dontAsk`/`bypassPermissions` are session-only
 - [ ] Git checkpoints through `IProcessRunner` (`git stash create`)

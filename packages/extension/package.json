@@ -6,7 +6,7 @@
   "publisher": "claude-studio",
   "private": true,
   "license": "MIT",
-  "//type": "Source is ESM so it can import the workspace packages. The bundle is emitted as dist/extension.cjs — the .cjs extension forces CommonJS at load time, which is what the VS Code extension host requires.",
+  "//type": "Source is ESM so it can import the workspace packages. The bundle is emitted as dist/extension.cjs \u2014 the .cjs extension forces CommonJS at load time, which is what the VS Code extension host requires.",
   "type": "module",
   "engines": {
     "vscode": "^1.90.0",
@@ -45,18 +45,26 @@
         }
       ]
     },
-    "//chatParticipants": "Spike V3 only — removed in Task V5 of the verification-spike plan. Proves the participant registers, and that references/command are populated.",
+    "//chatParticipants": "Declared for real. The handler behind it is still the V3 probe (chat/probe-participant.ts) and is replaced by the real one in Milestone 3 Task 6. Pinned to CHAT_COMMANDS by definitions.test.ts.",
     "chatParticipants": [
       {
-        "id": "claudeStudio.probe",
-        "name": "claude-studio-probe",
-        "fullName": "Claude Studio (probe)",
-        "description": "Temporary registration for spike V3",
-        "isSticky": false,
+        "id": "claudeStudio.chat",
+        "name": "claude",
+        "fullName": "Claude Studio",
+        "description": "Ask Claude about this workspace",
+        "isSticky": true,
         "commands": [
           {
-            "name": "ping",
-            "description": "Proves ChatRequest.command is populated"
+            "name": "plan",
+            "description": "Investigate and propose an ordered plan"
+          },
+          {
+            "name": "review",
+            "description": "Read and critique the code"
+          },
+          {
+            "name": "explain",
+            "description": "Explain the attached code"
           }
         ]
       }

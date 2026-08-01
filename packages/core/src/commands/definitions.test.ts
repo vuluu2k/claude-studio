@@ -3,11 +3,17 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import { CHAT_COMMANDS, CHAT_PARTICIPANT_ID } from '@claude-studio/shared';
+
 import { ALL_COMMANDS, COMMAND_ID_PREFIX, Commands } from './definitions.js';
 
 interface ExtensionManifest {
   readonly contributes?: {
     readonly commands?: readonly { readonly command: string; readonly title: string }[];
+    readonly chatParticipants?: readonly {
+      readonly id: string;
+      readonly commands?: readonly { readonly name: string; readonly description: string }[];
+    }[];
   };
 }
 
@@ -73,6 +79,35 @@ describe('command definitions', () => {
 
     for (const command of ALL_COMMANDS) {
       expect(titleById.get(command.id)).toBe(command.title);
+    }
+  });
+});
+
+describe('chat participant manifest', () => {
+  const participants = () => readManifest().contributes?.chatParticipants ?? [];
+
+  it('declares exactly one participant, under the shared id', () => {
+    expect(participants().map((participant) => participant.id)).toEqual([CHAT_PARTICIPANT_ID]);
+  });
+
+  it('contributes exactly the commands in the catalogue', () => {
+    const contributed = participants()
+      .flatMap((participant) => participant.commands ?? [])
+      .map((command) => command.name)
+      .sort();
+
+    expect(contributed).toEqual(CHAT_COMMANDS.map((command) => command.name).sort());
+  });
+
+  it('gives every contributed command the catalogue description', () => {
+    const contributed = new Map(
+      participants()
+        .flatMap((participant) => participant.commands ?? [])
+        .map((command) => [command.name, command.description]),
+    );
+
+    for (const command of CHAT_COMMANDS) {
+      expect(contributed.get(command.name)).toBe(command.description);
     }
   });
 });

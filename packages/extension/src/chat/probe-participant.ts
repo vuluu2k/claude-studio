@@ -11,11 +11,15 @@
  * arrives in Milestone 3. Nothing else may import this file.
  */
 
-import type { ILogger } from '@claude-studio/shared';
+import { CHAT_PARTICIPANT_ID, type ILogger } from '@claude-studio/shared';
 import * as vscode from 'vscode';
 
-/** Must match `contributes.chatParticipants[0].id` in package.json. */
-export const PROBE_PARTICIPANT_ID = 'claudeStudio.probe';
+/*
+ * V3 originally declared a throwaway `claudeStudio.probe`. It now registers the
+ * real id and the real commands from the shared catalogue, so the spike
+ * exercises the surface that ships rather than a rehearsal of it. Only the
+ * handler below is still temporary.
+ */
 
 /**
  * Renders a `ChatPromptReference.value`, which the API types as `unknown`
@@ -43,7 +47,7 @@ function describeReferenceValue(value: unknown): string {
 
 export function registerProbeParticipant(logger: ILogger): vscode.Disposable {
   const participant = vscode.chat.createChatParticipant(
-    PROBE_PARTICIPANT_ID,
+    CHAT_PARTICIPANT_ID,
     (request, _context, stream) => {
       const lines = [
         `**prompt** \`${request.prompt}\``,

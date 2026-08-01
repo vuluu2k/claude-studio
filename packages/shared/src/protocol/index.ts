@@ -1,3 +1,4 @@
+export * from './chat-commands.js';
 export * from './command-ids.js';
 export * from './engine-events.js';
 export * from './messages.js';
