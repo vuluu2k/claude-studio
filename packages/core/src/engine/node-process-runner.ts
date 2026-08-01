@@ -23,6 +23,25 @@ export class NodeProcessRunner implements IProcessRunner {
   }
 }
 
+/**
+ * The child's environment: inherited, then added to, then subtracted from.
+ *
+ * `delete` rather than assigning an empty string — the CLI treats a present but
+ * empty `ANTHROPIC_API_KEY` differently from an absent one, and "absent" is the
+ * whole point of the subscription auth source.
+ */
+function buildEnv(spec: ProcessSpec): NodeJS.ProcessEnv {
+  const removed = new Set(spec.unsetEnv ?? []);
+  if (spec.env === undefined && removed.size === 0) {
+    return process.env;
+  }
+  // Filtered rather than deleted: removal has to survive `spec.env`, so that
+  // "this variable must not be visible" cannot be undone by an addition.
+  return Object.fromEntries(
+    Object.entries({ ...process.env, ...spec.env }).filter(([name]) => !removed.has(name)),
+  );
+}
+
 class NodeProcessHandle implements ProcessHandle {
   readonly #store = new DisposableStore();
   readonly #stdout = new Emitter<string>();
@@ -39,7 +58,7 @@ class NodeProcessHandle implements ProcessHandle {
     this.#child = spawn(spec.executable, [...spec.args], {
       cwd: spec.cwd,
       // Inherit the user's environment: the CLI reads auth and config from it.
-      env: spec.env === undefined ? process.env : { ...process.env, ...spec.env },
+      env: buildEnv(spec),
       stdio: ['pipe', 'pipe', 'pipe'],
       // No shell: arguments are passed as an argv array, so prompts containing
       // shell metacharacters can never be interpreted as commands.

@@ -5,6 +5,8 @@
  * overlays VS Code settings on top. Nothing downstream reads a literal.
  */
 
+import { type AuthSource } from './auth-env.js';
+
 /** The one CLI permission mode set that `claude --help` accepts on 2.1.x. */
 export const CLI_PERMISSION_MODES = [
   'acceptEdits',
@@ -99,6 +101,14 @@ export interface EngineConfig {
    * granting write access by having left the picker somewhere permissive.
    */
   readonly permissionModeOverride?: CliPermissionMode;
+  /**
+   * Which credentials the CLI may see.
+   *
+   * `inherit` matches what running `claude` in a terminal would do. Choose
+   * `subscription` when an inherited `ANTHROPIC_API_KEY` is overriding your
+   * login and disabling claude.ai connectors.
+   */
+  readonly authSource: AuthSource;
   readonly modePolicies: Readonly<Record<EngineMode, EngineModePolicy>>;
 }
 
@@ -112,6 +122,7 @@ export const DEFAULT_ENGINE_CONFIG: Omit<EngineConfig, 'cwd'> = {
   strictMcpConfig: false,
   includeHookEvents: false,
   includePartialMessages: true,
+  authSource: 'inherit',
   modePolicies: DEFAULT_MODE_POLICIES,
 };
 

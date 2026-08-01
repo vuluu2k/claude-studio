@@ -280,6 +280,19 @@
           "default": false,
           "markdownDescription": "Include hook lifecycle events in the Timeline. Verbose; useful when debugging hooks."
         },
+        "claudeStudio.engine.authSource": {
+          "type": "string",
+          "enum": [
+            "inherit",
+            "subscription"
+          ],
+          "enumDescriptions": [
+            "Pass your environment through unchanged, exactly as running `claude` in a terminal would.",
+            "Hide ANTHROPIC_API_KEY and ANTHROPIC_AUTH_TOKEN from the CLI so it authenticates with your Claude login."
+          ],
+          "default": "inherit",
+          "markdownDescription": "Which credentials the Claude Code CLI may use.\n\nIf an `ANTHROPIC_API_KEY` exported in your shell is overriding your `claude /login` subscription \u2014 the symptom is \"claude.ai connectors are disabled\" \u2014 choose `subscription` to hide it from the CLI. Claude Studio never asks for, stores, or transmits a key."
+        },
         "claudeStudio.tasks.concurrency": {
           "type": "number",
           "default": 1,

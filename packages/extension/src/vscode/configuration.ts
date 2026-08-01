@@ -6,7 +6,12 @@
  * a VS Code instance.
  */
 
-import { DEFAULT_ENGINE_CONFIG, type EngineConfig } from '@claude-studio/core';
+import {
+  DEFAULT_ENGINE_CONFIG,
+  isAuthSource,
+  type AuthSource,
+  type EngineConfig,
+} from '@claude-studio/core';
 import { LOG_LEVELS, type LogLevel } from '@claude-studio/shared';
 import * as vscode from 'vscode';
 
@@ -20,6 +25,7 @@ export const ConfigKeys = {
   engineAdditionalDirectories: 'engine.additionalDirectories',
   engineStrictMcpConfig: 'engine.strictMcpConfig',
   engineIncludeHookEvents: 'engine.includeHookEvents',
+  engineAuthSource: 'engine.authSource',
   tasksConcurrency: 'tasks.concurrency',
   logLevel: 'logLevel',
 } as const;
@@ -74,6 +80,7 @@ export function readConfiguration(cwd = resolveWorkspaceCwd()): StudioConfigurat
       includeHookEvents:
         section.get<boolean>(ConfigKeys.engineIncludeHookEvents) ??
         DEFAULT_ENGINE_CONFIG.includeHookEvents,
+      authSource: toAuthSource(section.get<string>(ConfigKeys.engineAuthSource)),
     },
     tasksConcurrency: positive(section.get<number>(ConfigKeys.tasksConcurrency), 1),
     logLevel: toLogLevel(section.get<string>(ConfigKeys.logLevel)),
@@ -95,4 +102,9 @@ function positive(value: number | undefined, fallback: number): number {
 
 function toLogLevel(value: string | undefined): LogLevel {
   return LOG_LEVELS.includes(value as LogLevel) ? (value as LogLevel) : 'info';
+}
+
+/** An unrecognised value falls back to inheriting, never to hiding credentials. */
+function toAuthSource(value: string | undefined): AuthSource {
+  return isAuthSource(value) ? value : DEFAULT_ENGINE_CONFIG.authSource;
 }

@@ -2,6 +2,7 @@ export * from './commands/command-bus.js';
 export * from './commands/definitions.js';
 export * from './di/container.js';
 export * from './di/tokens.js';
+export * from './engine/auth-env.js';
 export * from './engine/claude-engine.js';
 export * from './engine/cli-args.js';
 export * from './engine/cli-claude-engine.js';

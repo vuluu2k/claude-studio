@@ -24,6 +24,7 @@ import {
   type RunOutcome,
 } from '@claude-studio/shared';
 
+import { resolveAuthEnvironment } from './auth-env.js';
 import { buildCliArgs } from './cli-args.js';
 import { createUserInputLine } from './cli-protocol.js';
 import {
@@ -238,6 +239,7 @@ class CliEngineRun implements EngineRun {
         executable: config.executable,
         args,
         cwd: config.cwd,
+        unsetEnv: resolveAuthEnvironment(config.authSource).unset,
       });
     } catch (error) {
       this.#settle('error', toMessage(error));

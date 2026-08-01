@@ -13,6 +13,14 @@ export interface ProcessSpec {
   readonly args: readonly string[];
   readonly cwd: string;
   readonly env?: Readonly<Record<string, string>>;
+  /**
+   * Inherited variables to remove before spawning.
+   *
+   * Needed because `env` can only add: forcing the CLI onto subscription auth
+   * means the API-key variables must be absent, and setting them to an empty
+   * string is not the same thing.
+   */
+  readonly unsetEnv?: readonly string[];
 }
 
 export interface ProcessExit {
