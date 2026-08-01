@@ -35,3 +35,38 @@ export async function createCheckpoint(
     handle.dispose();
   }
 }
+
+/**
+ * Puts rejected files back the way the checkpoint found them.
+ *
+ * `git checkout <sha> -- <paths>` touches only the listed paths. The empty-list
+ * guard is not defensive noise: `git checkout <sha> --` with no pathspec
+ * restores the entire tree, so a review where the user rejected nothing would
+ * silently discard everything they accepted.
+ *
+ * Returns whether the restore succeeded. A caller must not report "reverted"
+ * on the strength of having asked.
+ */
+export async function restoreFromCheckpoint(
+  runner: IProcessRunner,
+  cwd: string,
+  sha: string,
+  paths: readonly string[],
+): Promise<boolean> {
+  if (paths.length === 0) {
+    return true;
+  }
+
+  const handle = runner.spawn({
+    executable: 'git',
+    args: ['checkout', sha, '--', ...paths],
+    cwd,
+  });
+
+  try {
+    const exit = await handle.exited;
+    return exit.code === 0;
+  } finally {
+    handle.dispose();
+  }
+}

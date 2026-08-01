@@ -1,7 +1,7 @@
 import { FakeProcessRunner } from '@claude-studio/core';
 import { describe, expect, it } from 'vitest';
 
-import { createCheckpoint } from './checkpoint.js';
+import { createCheckpoint, restoreFromCheckpoint } from './checkpoint.js';
 
 describe('createCheckpoint', () => {
   it('creates a commit object without touching the working tree', async () => {
@@ -46,5 +46,41 @@ describe('createCheckpoint', () => {
     runner.lastHandle.emitExit({ code: 0, signal: null });
 
     expect(await created).toBeUndefined();
+  });
+});
+
+describe('restoreFromCheckpoint', () => {
+  it('restores only the paths it was given', async () => {
+    const runner = new FakeProcessRunner();
+
+    const restored = restoreFromCheckpoint(runner, '/repo', 'abc123', ['src/a.ts', 'src/b.ts']);
+    runner.lastHandle.emitExit({ code: 0, signal: null });
+
+    expect(await restored).toBe(true);
+    expect(runner.lastHandle.spec.args).toEqual([
+      'checkout',
+      'abc123',
+      '--',
+      'src/a.ts',
+      'src/b.ts',
+    ]);
+  });
+
+  it('does nothing at all when no path was rejected', async () => {
+    const runner = new FakeProcessRunner();
+
+    expect(await restoreFromCheckpoint(runner, '/repo', 'abc123', [])).toBe(true);
+    // Spawning git with an empty pathspec would restore the whole tree.
+    expect(runner.handles).toHaveLength(0);
+  });
+
+  it('reports failure rather than pretending the revert worked', async () => {
+    const runner = new FakeProcessRunner();
+
+    const restored = restoreFromCheckpoint(runner, '/repo', 'abc123', ['src/a.ts']);
+    runner.lastHandle.emitStderr('error: pathspec did not match');
+    runner.lastHandle.emitExit({ code: 1, signal: null });
+
+    expect(await restored).toBe(false);
   });
 });
