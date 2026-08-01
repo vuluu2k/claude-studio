@@ -27,6 +27,7 @@ import {
 } from '@claude-studio/shared';
 import * as vscode from 'vscode';
 
+import { registerProbeParticipant } from './chat/probe-participant.js';
 import { registerCommands } from './commands/register-commands.js';
 import { EngineTaskExecutor } from './runtime/engine-task-executor.js';
 import { probeEngine } from './runtime/engine-availability.js';
@@ -132,6 +133,8 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
       webviewOptions: { retainContextWhenHidden: true },
     }),
     registerCommands({ commandBus, taskQueue, sidebar, logger: rootLogger }),
+    // Spike V3 only. Removed in Task V5 of the verification-spike plan.
+    registerProbeParticipant(rootLogger),
     vscode.workspace.onDidChangeConfiguration((event) => {
       if (!affectsStudioConfiguration(event)) {
         return;

@@ -45,6 +45,22 @@
         }
       ]
     },
+    "//chatParticipants": "Spike V3 only — removed in Task V5 of the verification-spike plan. Proves the participant registers, and that references/command are populated.",
+    "chatParticipants": [
+      {
+        "id": "claudeStudio.probe",
+        "name": "claude-studio-probe",
+        "fullName": "Claude Studio (probe)",
+        "description": "Temporary registration for spike V3",
+        "isSticky": false,
+        "commands": [
+          {
+            "name": "ping",
+            "description": "Proves ChatRequest.command is populated"
+          }
+        ]
+      }
+    ],
     "commands": [
       {
         "command": "claudeStudio.ask",
