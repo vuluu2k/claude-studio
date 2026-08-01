@@ -207,8 +207,9 @@ and the mode picker first.
 
 **Status: in progress.**
 
-- [ ] Multi-agent orchestration on top of the existing task queue
-- [ ] Concurrency above 1 proven safe now that Review gates every write
+- [x] Multi-agent orchestration — `TaskQueue.concurrency` already schedules it; the
+      unproven half was edit safety, now covered
+- [x] Concurrency above 1 proven safe — stale proposals are refused, order-independently
 - [ ] Performance pass: no extension-host blocking, lazy loading, caching
 - [x] Disposal audit for the host-agnostic packages (timeline, terminal)
 - [ ] Playwright coverage for the webview
