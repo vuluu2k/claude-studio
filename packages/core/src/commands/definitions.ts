@@ -52,6 +52,9 @@ export const Commands = {
   inlineEdit: defineCommand(COMMAND_IDS.inlineEdit, 'Inline Edit'),
   acceptInlineEdit: defineCommand(COMMAND_IDS.acceptInlineEdit, 'Accept Inline Edit'),
   rejectInlineEdit: defineCommand(COMMAND_IDS.rejectInlineEdit, 'Discard Inline Edit'),
+  showTimeline: defineCommand(COMMAND_IDS.showTimeline, 'Show Timeline'),
+  showMcpServers: defineCommand(COMMAND_IDS.showMcpServers, 'Show MCP Servers'),
+  gitCommit: defineCommand(COMMAND_IDS.gitCommit, 'Commit with Claude'),
 } as const;
 
 export const ALL_COMMANDS = Object.values(Commands);

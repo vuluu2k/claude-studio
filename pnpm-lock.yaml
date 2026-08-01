@@ -62,12 +62,24 @@ importers:
       '@claude-studio/diff':
         specifier: workspace:*
         version: link:../diff
+      '@claude-studio/git':
+        specifier: workspace:*
+        version: link:../git
+      '@claude-studio/mcp':
+        specifier: workspace:*
+        version: link:../mcp
       '@claude-studio/memory':
         specifier: workspace:*
         version: link:../memory
       '@claude-studio/shared':
         specifier: workspace:*
         version: link:../shared
+      '@claude-studio/terminal':
+        specifier: workspace:*
+        version: link:../terminal
+      '@claude-studio/timeline':
+        specifier: workspace:*
+        version: link:../timeline
     devDependencies:
       '@claude-studio/ui':
         specifier: workspace:*

@@ -6,7 +6,7 @@
   "publisher": "claude-studio",
   "private": true,
   "license": "MIT",
-  "//type": "Source is ESM so it can import the workspace packages. The bundle is emitted as dist/extension.cjs — the .cjs extension forces CommonJS at load time, which is what the VS Code extension host requires.",
+  "//type": "Source is ESM so it can import the workspace packages. The bundle is emitted as dist/extension.cjs \u2014 the .cjs extension forces CommonJS at load time, which is what the VS Code extension host requires.",
   "type": "module",
   "engines": {
     "vscode": "^1.90.0",
@@ -164,6 +164,21 @@
         "command": "claudeStudio.rejectInlineEdit",
         "title": "Discard Inline Edit",
         "category": "Claude"
+      },
+      {
+        "command": "claudeStudio.showTimeline",
+        "title": "Show Timeline",
+        "category": "Claude"
+      },
+      {
+        "command": "claudeStudio.showMcpServers",
+        "title": "Show MCP Servers",
+        "category": "Claude"
+      },
+      {
+        "command": "claudeStudio.gitCommit",
+        "title": "Commit with Claude",
+        "category": "Claude"
       }
     ],
     "menus": {
@@ -281,8 +296,12 @@
     "@claude-studio/context": "workspace:*",
     "@claude-studio/core": "workspace:*",
     "@claude-studio/diff": "workspace:*",
+    "@claude-studio/git": "workspace:*",
+    "@claude-studio/mcp": "workspace:*",
     "@claude-studio/memory": "workspace:*",
-    "@claude-studio/shared": "workspace:*"
+    "@claude-studio/shared": "workspace:*",
+    "@claude-studio/terminal": "workspace:*",
+    "@claude-studio/timeline": "workspace:*"
   },
   "devDependencies": {
     "@claude-studio/ui": "workspace:*",

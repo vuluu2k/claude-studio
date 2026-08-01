@@ -30,6 +30,7 @@ import * as vscode from 'vscode';
 
 import { registerChatParticipant } from './chat/participant.js';
 import { registerInlineEdit } from './edits/inline-edit.js';
+import { TimelineStore } from '@claude-studio/timeline';
 import { ActiveFileSource } from './context/sources/active-file-source.js';
 import { DiagnosticsSource } from './context/sources/diagnostics-source.js';
 import { GitDiffSource } from './context/sources/git-diff-source.js';
@@ -38,10 +39,12 @@ import { OpenEditorsSource } from './context/sources/open-editors-source.js';
 import { SelectionSource } from './context/sources/selection-source.js';
 import { VsCodeEditorFacade } from './context/vscode-editor-facade.js';
 import { registerCommands } from './commands/register-commands.js';
+import { registerWorkspaceCommands } from './commands/workspace-commands.js';
 import { EngineTaskExecutor } from './runtime/engine-task-executor.js';
 import { probeEngine } from './runtime/engine-availability.js';
 import { registerModeStatusBar } from './runtime/mode-status-bar.js';
 import { RunBroadcaster } from './runtime/run-broadcaster.js';
+import { recordBroadcastsInTimeline } from './runtime/timeline-recorder.js';
 import { OutputChannelLogger } from './vscode/output-channel-logger.js';
 import {
   affectsStudioConfiguration,
@@ -101,6 +104,9 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
   );
 
   const broadcaster = new RunBroadcaster(systemClock);
+  // Second consumer of the same stream the webview reads. Bounded, so a long
+  // session cannot grow the extension-host heap for as long as the window lives.
+  const timeline = new TimelineStore({ clock: systemClock, retention: 5000 });
 
   container.registerSingleton(
     Tokens.taskQueue,
@@ -178,6 +184,17 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
       logger: rootLogger,
     }),
     modeStatusBar,
+    timeline,
+    recordBroadcastsInTimeline(broadcaster, timeline),
+    registerWorkspaceCommands({
+      processRunner: container.get(Tokens.processRunner),
+      clock: systemClock,
+      engine: container.get(Tokens.claudeEngine),
+      timeline,
+      cwd: configuration.engine.cwd,
+      executable: configuration.engine.executable,
+      logger: rootLogger,
+    }),
     registerInlineEdit({
       engine: container.get(Tokens.claudeEngine),
       logger: rootLogger,

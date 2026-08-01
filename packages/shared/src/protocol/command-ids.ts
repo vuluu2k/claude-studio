@@ -32,6 +32,9 @@ export const COMMAND_IDS = {
   inlineEdit: `${COMMAND_ID_PREFIX}.inlineEdit`,
   acceptInlineEdit: `${COMMAND_ID_PREFIX}.acceptInlineEdit`,
   rejectInlineEdit: `${COMMAND_ID_PREFIX}.rejectInlineEdit`,
+  showTimeline: `${COMMAND_ID_PREFIX}.showTimeline`,
+  showMcpServers: `${COMMAND_ID_PREFIX}.showMcpServers`,
+  gitCommit: `${COMMAND_ID_PREFIX}.gitCommit`,
 } as const;
 
 export type CommandKey = keyof typeof COMMAND_IDS;
