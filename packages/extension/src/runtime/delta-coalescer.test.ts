@@ -101,3 +101,42 @@ describe('DeltaCoalescer', () => {
     expect(emitted).toEqual([{ kind: 'text_delta', text: 'kept' }]);
   });
 });
+
+describe('flushing without the event loop', () => {
+  it('emits progressively even when no timer ever runs', () => {
+    // The real failure: `for await` over an already-resolved stream yields to
+    // microtasks but never to macrotasks, so the 16ms timeout never fires and
+    // the whole reply lands in one flush at the end. Nothing advances the clock
+    // in this test, which is exactly that situation.
+    const { emitted, subject } = coalescer();
+
+    for (let index = 0; index < 20; index += 1) {
+      subject.push({ kind: 'text_delta', text: 'x'.repeat(10) });
+    }
+
+    expect(emitted.length).toBeGreaterThan(1);
+  });
+
+  it('loses no characters when flushing by size', () => {
+    const { emitted, subject } = coalescer();
+
+    for (let index = 0; index < 20; index += 1) {
+      subject.push({ kind: 'text_delta', text: 'x'.repeat(10) });
+    }
+    subject.flush();
+
+    const total = emitted.map((event) => ('text' in event ? event.text : '')).join('');
+    expect(total).toHaveLength(200);
+  });
+
+  it('still batches: a long answer is tens of messages, not thousands', () => {
+    const { emitted, subject } = coalescer();
+
+    for (let index = 0; index < 2000; index += 1) {
+      subject.push({ kind: 'text_delta', text: 'x' });
+    }
+    subject.flush();
+
+    expect(emitted.length).toBeLessThan(60);
+  });
+});

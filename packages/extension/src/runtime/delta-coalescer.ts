@@ -19,10 +19,25 @@ import { type Clock, type EngineEvent, type IDisposable } from '@claude-studio/s
 /** One animation frame. Long enough to batch, short enough to feel live. */
 const DEFAULT_WINDOW_MS = 16;
 
+/**
+ * Flush once this much text is buffered, regardless of the timer.
+ *
+ * The timer alone is not enough. `for await` over an already-resolved stream
+ * yields to microtasks but never to macrotasks, so a whole reply can be
+ * consumed inside one turn of the event loop — the 16ms timeout never gets to
+ * run, and everything arrives in a single flush at the end. That is a reply
+ * that does not appear to stream at all.
+ *
+ * Roughly a line of prose: small enough to look continuous, large enough that a
+ * long answer is still tens of messages rather than thousands.
+ */
+const DEFAULT_MAX_BUFFER_CHARS = 60;
+
 export interface DeltaCoalescerOptions {
   readonly clock: Clock;
   readonly emit: (event: EngineEvent) => void;
   readonly windowMs?: number;
+  readonly maxBufferChars?: number;
 }
 
 export class DeltaCoalescer implements IDisposable {
@@ -37,6 +52,12 @@ export class DeltaCoalescer implements IDisposable {
   push(event: EngineEvent): void {
     if (event.kind === 'text_delta') {
       this.#buffer += event.text;
+      // Checked synchronously, so progress does not depend on the event loop
+      // ever handing control back to a timer.
+      if (this.#buffer.length >= (this.#options.maxBufferChars ?? DEFAULT_MAX_BUFFER_CHARS)) {
+        this.flush();
+        return;
+      }
       this.#timer ??= this.#options.clock.setTimeout(() => {
         this.flush();
       }, this.#options.windowMs ?? DEFAULT_WINDOW_MS);
