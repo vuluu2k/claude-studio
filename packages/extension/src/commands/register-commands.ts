@@ -21,9 +21,9 @@ import {
   type TaskState,
   isSidebarViewId,
 } from '@claude-studio/shared';
+import { type ContextEngine } from '@claude-studio/context';
 import * as vscode from 'vscode';
 
-import { collectEditorContext, renderEditorContext } from '../context/editor-context.js';
 import { CONFIG_SECTION } from '../vscode/configuration.js';
 import { deriveTaskTitle } from '../runtime/task-title.js';
 import { type SidebarViewProvider } from '../views/sidebar-view-provider.js';
@@ -151,6 +151,7 @@ export interface RegisterCommandsDeps {
   readonly commandBus: CommandBus;
   readonly taskQueue: TaskQueue;
   readonly sidebar: SidebarViewProvider;
+  readonly contextEngine: ContextEngine;
   readonly logger: ILogger;
   /** Injected so tests can drive the commands without VS Code's UI. */
   readonly askForInput?: (prompt: string) => Promise<string | undefined>;
@@ -181,7 +182,9 @@ export function registerCommands(deps: RegisterCommandsDeps): IDisposable {
     }
 
     const trimmed = userInput.trim();
-    const contextText = renderEditorContext(collectEditorContext());
+    // Ranked and budgeted, not a dump. A failed source never fails the prompt.
+    const context = await deps.contextEngine.collect();
+    const contextText = context.text;
     const prompt = spec.instruction(trimmed);
 
     taskQueue.enqueue({

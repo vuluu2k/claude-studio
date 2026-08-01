@@ -15,6 +15,7 @@ import {
   Tokens,
   type EngineConfig,
 } from '@claude-studio/core';
+import { ContextEngine } from '@claude-studio/context';
 import {
   type Clock,
   type HostCapabilities,
@@ -28,6 +29,12 @@ import {
 import * as vscode from 'vscode';
 
 import { registerProbeParticipant } from './chat/probe-participant.js';
+import { ActiveFileSource } from './context/sources/active-file-source.js';
+import { DiagnosticsSource } from './context/sources/diagnostics-source.js';
+import { GitDiffSource } from './context/sources/git-diff-source.js';
+import { OpenEditorsSource } from './context/sources/open-editors-source.js';
+import { SelectionSource } from './context/sources/selection-source.js';
+import { VsCodeEditorFacade } from './context/vscode-editor-facade.js';
 import { registerCommands } from './commands/register-commands.js';
 import { EngineTaskExecutor } from './runtime/engine-task-executor.js';
 import { probeEngine } from './runtime/engine-availability.js';
@@ -111,6 +118,23 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
   const taskQueue = container.get(Tokens.taskQueue);
   const commandBus = container.get(Tokens.commandBus);
 
+  // Constructed here and passed directly, like `sidebar`, rather than behind a
+  // container token. A token in `core` would make core depend on context and
+  // add an edge the dependency rule does not have; the engine has exactly one
+  // producer and one consumer, and they are both in this package.
+  const editorFacade = new VsCodeEditorFacade();
+  const contextEngine = new ContextEngine({
+    sources: [
+      new SelectionSource(editorFacade),
+      new ActiveFileSource(editorFacade),
+      new DiagnosticsSource(editorFacade),
+      new OpenEditorsSource(editorFacade),
+      new GitDiffSource(container.get(Tokens.processRunner), configuration.engine.cwd),
+    ],
+    clock: systemClock,
+    logger: rootLogger,
+  });
+
   const sidebar = new SidebarViewProvider({
     extensionUri: context.extensionUri,
     taskQueue,
@@ -132,7 +156,7 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
       // Keep chat scroll position and streaming state when the sidebar is hidden.
       webviewOptions: { retainContextWhenHidden: true },
     }),
-    registerCommands({ commandBus, taskQueue, sidebar, logger: rootLogger }),
+    registerCommands({ commandBus, taskQueue, sidebar, contextEngine, logger: rootLogger }),
     // Spike V3 only. Removed in Task V5 of the verification-spike plan.
     registerProbeParticipant(rootLogger),
     vscode.workspace.onDidChangeConfiguration((event) => {

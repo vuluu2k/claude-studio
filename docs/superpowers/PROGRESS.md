@@ -119,7 +119,7 @@ Cursor interaction layer. Its outlines are preserved at the bottom of the contex
 - [x] Task 4 — `ContextEngine` orchestrator with source timeout isolation
 - [x] Task 5 — Real sources in `extension`: active file, selection, diagnostics, open editors
 - [x] Task 6 — Git diff source via the existing `IProcessRunner`
-- [ ] Task 7 — Wire `ContextEngine` into commands, delete the M1 seed collector
+- [x] Task 7 — Wire `ContextEngine` into commands, delete the M1 seed collector
 - [ ] Task 8 — Token-level streaming via `--include-partial-messages`
 - [ ] **Milestone gate:** `pnpm verify` green, extension exercised in a real
       VS Code window, all four spikes reported, `ARCHITECTURE.md` and `README.md`
