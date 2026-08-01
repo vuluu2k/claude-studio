@@ -13,7 +13,13 @@ Read `ARCHITECTURE.md` before changing structure. It is the contract.
 - **`ui` must not import `core`** — `core` pulls in `node:child_process`, which cannot be bundled into a webview. Put shared vocabulary in `shared`.
 - **No `any`.** No magic strings. No hardcoded values — config lives in one place per package with explicit defaults.
 - **Everything that subscribes, spawns or allocates returns `IDisposable`** and is owned by a `DisposableStore`. A leak is a bug.
-- **Never edit a user's file without review.** Write-capable engine modes stay off until the Review pipeline (Milestone 3) exists.
+- **No file changes without one of:** (a) the user saw the diff and accepted it,
+  or (b) the user explicitly enabled a write-capable mode for this workspace and
+  a restore point exists. Cmd+K satisfies (a) through mechanism (iv) — the CLI
+  runs under `manual`, its own write is refused, and the host applies the edit
+  only on accept. Composer satisfies (b) with a `git stash create` checkpoint.
+  `edit` mode must never be raised to `acceptEdits` by default, and `plan` and
+  `review` must stay read-only whatever the mode picker says.
 
 ## Commands
 

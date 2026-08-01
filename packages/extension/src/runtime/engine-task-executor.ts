@@ -19,20 +19,22 @@ import { type RunBroadcaster } from './run-broadcaster.js';
 /**
  * Task kind → engine mode.
  *
- * Every kind currently resolves to a read-only mode. That is deliberate for
- * Milestone 1: the Review/accept-reject pipeline (Milestone 3) is what makes
- * applying edits safe, and "Không bao giờ edit file ngay" is enforced at the
- * process boundary until it exists. When Review lands, the write kinds below
- * flip to 'edit' and their output flows into the review queue instead of disk.
+ * The write kinds reach `edit` as of Milestone 4. That is safe by construction
+ * rather than by promise: `edit` maps to the CLI's `manual` permission mode, so
+ * the CLI announces each change as a tool_use block and its own write is
+ * refused. Nothing lands until the host applies it on the user's accept.
+ *
+ * `ask` and `explain` stay read-only. Asking a question must never be a way to
+ * end up changing a file.
  */
 const MODE_BY_TASK_KIND: Readonly<Record<TaskKind, EngineMode>> = {
   ask: 'plan',
   explain: 'plan',
   review: 'review',
-  edit: 'plan',
-  refactor: 'plan',
-  test: 'plan',
-  optimize: 'plan',
+  edit: 'edit',
+  refactor: 'edit',
+  test: 'edit',
+  optimize: 'edit',
 };
 
 export interface EngineTaskExecutorDeps {

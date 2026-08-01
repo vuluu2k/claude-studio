@@ -152,14 +152,21 @@ losing the session, and head-of-line-blocks concurrent tasks.
 directly in a test without the container. Costs some ceremony in the composition
 root.
 
-**All task kinds run read-only in Milestone 1.**
-`edit`, `refactor`, `test` and `optimize` currently map to the CLI's `plan`
-permission mode, so the model _cannot_ write files even if it decides to. This
-enforces "never edit immediately" at the process boundary rather than by
-prompting nicely. The write modes flip on in Milestone 3, when the Review /
-accept-reject pipeline exists to make applied edits safe. Shipping write access
-before Review would mean unreviewed edits on disk — the exact thing the spec
-forbids.
+**Writing is enabled through refusal, not through trust.**
+`edit`, `refactor`, `test` and `optimize` map to the engine's `edit` mode, which
+runs the CLI under `manual`. Spike V1 established what that means in practice:
+the CLI announces the change as an ordinary `tool_use` block carrying
+`old_string` and `new_string`, and its own write is then refused. So the host
+receives a structured diff, renders it, and applies a `WorkspaceEdit` only once
+the user accepts. Nothing is parsed out of prose and nothing lands early.
+
+`dontAsk` is deliberately not used for this. Its refusal tells the model it "may
+attempt to accomplish this action using other tools", which invites a write
+through `Bash` and past an interceptor watching the edit path.
+
+Multi-file agentic work cannot use the same mechanism — the model is told every
+edit failed and stops making progress — so Composer runs under `acceptEdits`
+with a `git stash create` checkpoint taken first, and reviews against it.
 
 **Only 4 of the 13 planned packages exist.**
 `shared`, `core`, `extension`, `ui` are fully implemented. `context`, `git`,

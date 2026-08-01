@@ -164,21 +164,22 @@ write.
 
 ## Milestone 4 — Writes: Cmd+K and Composer
 
-**Status: not started.** Plan written when Milestone 3 closes.
+**Status: in progress.** Plan:
+[`plans/2026-08-01-milestone-4-writes.md`](./plans/2026-08-01-milestone-4-writes.md)
 
 The milestone that turns writing on. It can only do so because M3 built the checkpoint
 and the mode picker first.
 
-- [ ] `packages/diff` — hunk model shared by Cmd+K and Composer
-- [ ] Cmd+K inline edit: intercept the `Edit`/`Write` `tool_use`, render decorations,
+- [x] `packages/diff` — hunk model shared by Cmd+K and Composer
+- [x] Cmd+K inline edit: intercept the `Edit`/`Write` `tool_use`, render decorations,
       apply with a `WorkspaceEdit` on accept — **mechanism (iv), writes stay blocked**
-- [ ] Cmd+K runs under `manual`, never `dontAsk` — `dontAsk` invites the model to route
+- [x] Cmd+K runs under `manual`, never `dontAsk` — `dontAsk` invites the model to route
       around the block through other tools
 - [ ] Composer multi-file review panel — mechanism (ii), checkpoint mandatory
 - [ ] Planner pipeline: Analyze → Planning → Show Plan → User Confirm → Execute
 - [ ] Plan confirmation drives the task queue's existing `waiting` state
 - [ ] Diff rendered through the VS Code diff editor, not a hand-rolled one
-- [ ] Flip `MODE_BY_TASK_KIND`; change the rule in `CLAUDE.md` and below, deliberately
+- [x] Flip `MODE_BY_TASK_KIND`; change the rule in `CLAUDE.md` and below, deliberately
 - [ ] Three guard tests: default denies; unreviewed-write modes refuse without git;
       paths outside the workspace root deny
 - [ ] **Milestone gate:** verify green, no path applies an unreviewed edit without a
@@ -225,7 +226,8 @@ These come from the project spec and `CLAUDE.md`. They apply to every task above
 - [ ] `core` never imports `vscode`; `ui` never imports `core`
 - [ ] No `any`, no magic strings, no hardcoded values
 - [ ] Everything that subscribes, spawns or allocates returns `IDisposable`
-- [ ] No file is edited without the user reviewing it first
+- [ ] No file changes without either the user accepting a diff, or a write-capable
+      mode plus a restore point (changed in Milestone 4 — see `CLAUDE.md`)
 - [ ] `pnpm verify` is green — and its output actually read — before any
       milestone is called done
 

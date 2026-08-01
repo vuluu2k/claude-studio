@@ -77,10 +77,10 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
   container.registerValue<Clock>(Tokens.clock, systemClock);
   container.registerValue<IdGenerator>(Tokens.ids, createIdGenerator());
   container.registerSingleton(Tokens.processRunner, () => new NodeProcessRunner());
-  container.registerValue<() => EngineConfig>(
-    Tokens.engineConfigProvider,
-    () => configuration.engine,
-  );
+  container.registerValue<() => EngineConfig>(Tokens.engineConfigProvider, () => ({
+    ...configuration.engine,
+    permissionModeOverride: modeStatusBar.current(),
+  }));
 
   container.registerSingleton(
     Tokens.claudeEngine,
@@ -116,6 +116,15 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
         concurrency: configuration.tasksConcurrency,
       }),
   );
+
+  // Registered before the engine config provider reads it: the picker is the
+  // source of truth for how much the CLI may do, and Milestone 3 left it inert.
+  const modeStatusBar = registerModeStatusBar({
+    context,
+    processRunner: container.get(Tokens.processRunner),
+    cwd: configuration.engine.cwd,
+    logger: rootLogger,
+  });
 
   const taskQueue = container.get(Tokens.taskQueue);
   const commandBus = container.get(Tokens.commandBus);
@@ -166,16 +175,12 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
       clock: systemClock,
       logger: rootLogger,
     }),
+    modeStatusBar,
     registerInlineEdit({
       engine: container.get(Tokens.claudeEngine),
       logger: rootLogger,
     }),
-    registerModeStatusBar({
-      context,
-      processRunner: container.get(Tokens.processRunner),
-      cwd: configuration.engine.cwd,
-      logger: rootLogger,
-    }),
+
     vscode.workspace.onDidChangeConfiguration((event) => {
       if (!affectsStudioConfiguration(event)) {
         return;

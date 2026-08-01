@@ -40,8 +40,14 @@ const MODE_DESCRIPTIONS: Readonly<Record<CliPermissionMode, string>> = {
   bypassPermissions: 'Skips every permission check. Session only; needs a restore point.',
 };
 
-/** Milestone 3 ships read-only, so this is where a fresh workspace starts. */
-const DEFAULT_MODE: CliPermissionMode = 'plan';
+/**
+ * Where a fresh workspace starts.
+ *
+ * `manual` rather than `plan`: it is the mode Cmd+K needs, and it still cannot
+ * write anything the user has not seen. A new user gets the inline-edit loop
+ * working without having to find the picker first.
+ */
+const DEFAULT_MODE: CliPermissionMode = 'manual';
 
 export interface ModeStatusBarDeps {
   readonly context: vscode.ExtensionContext;
@@ -108,16 +114,6 @@ export function registerModeStatusBar(deps: ModeStatusBarDeps): ModeStatusBar {
 
     current = picked.mode;
     render();
-
-    // Milestone 3 is read-only by design: the engine still runs every request
-    // under its own read-only policy, so a write mode selected here changes
-    // nothing yet. Saying so is not optional — a picker that silently ignores
-    // the user's choice is worse than no picker at all.
-    if (REQUIRES_CHECKPOINT.has(picked.mode)) {
-      void vscode.window.showInformationMessage(
-        `Mode set to '${picked.mode}', but Claude Studio still runs read-only. Writing turns on in Milestone 4.`,
-      );
-    }
 
     // Strong modes are session-only: selecting one must not quietly outlive the
     // window. Clearing the stored value is what makes the next launch safe.

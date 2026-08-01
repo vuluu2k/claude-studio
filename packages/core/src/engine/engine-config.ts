@@ -91,6 +91,14 @@ export interface EngineConfig {
   readonly includeHookEvents: boolean;
   /** Stream assistant text token by token instead of one block per turn. */
   readonly includePartialMessages: boolean;
+  /**
+   * The user's choice from the mode picker, when they have made one.
+   *
+   * Applies only to write-capable intents. `plan` and `review` stay read-only
+   * whatever the picker says — a user asking a question must never end up
+   * granting write access by having left the picker somewhere permissive.
+   */
+  readonly permissionModeOverride?: CliPermissionMode;
   readonly modePolicies: Readonly<Record<EngineMode, EngineModePolicy>>;
 }
 

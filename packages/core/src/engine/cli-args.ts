@@ -23,6 +23,13 @@ export interface CliInvocation {
 export function buildCliArgs(invocation: CliInvocation, config: EngineConfig): string[] {
   const policy = config.modePolicies[invocation.mode];
 
+  // The picker may raise a write-capable intent to a stronger mode, but it can
+  // never make a read-only one writable. That asymmetry is the invariant.
+  const permissionMode =
+    policy.permissionMode !== 'plan' && config.permissionModeOverride !== undefined
+      ? config.permissionModeOverride
+      : policy.permissionMode;
+
   const args: string[] = [
     '--print',
     // stream-json in both directions: realtime output, and stdin that stays
@@ -34,7 +41,7 @@ export function buildCliArgs(invocation: CliInvocation, config: EngineConfig): s
     // The CLI requires --verbose for stream-json in print mode.
     '--verbose',
     '--permission-mode',
-    policy.permissionMode,
+    permissionMode,
   ];
 
   const systemPromptAppend = [policy.systemPromptAppend, invocation.systemPromptAppend ?? '']

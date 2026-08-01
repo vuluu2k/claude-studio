@@ -155,3 +155,31 @@ describe('mechanism (iv) invariants', () => {
     }
   });
 });
+
+describe('the mode picker override', () => {
+  it('raises a write-capable intent to the mode the user picked', () => {
+    const args = buildCliArgs(
+      { mode: 'edit' },
+      createEngineConfig('/repo', { permissionModeOverride: 'acceptEdits' }),
+    );
+
+    expect(valueAfter(args, '--permission-mode')).toBe('acceptEdits');
+  });
+
+  it('cannot make a read-only intent writable, whatever the picker says', () => {
+    for (const mode of ['plan', 'review'] as const) {
+      const args = buildCliArgs(
+        { mode },
+        createEngineConfig('/repo', { permissionModeOverride: 'bypassPermissions' }),
+      );
+
+      expect(valueAfter(args, '--permission-mode')).toBe('plan');
+    }
+  });
+
+  it('falls back to the mode policy when the user has picked nothing', () => {
+    expect(
+      valueAfter(buildCliArgs({ mode: 'edit' }, createEngineConfig('/repo')), '--permission-mode'),
+    ).toBe('manual');
+  });
+});

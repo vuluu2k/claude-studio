@@ -121,11 +121,13 @@ describe('EngineTaskExecutor', () => {
     ['ask', 'plan'],
     ['explain', 'plan'],
     ['review', 'review'],
-    // Milestone 1 keeps write-shaped kinds read-only until the Review pipeline exists.
-    ['edit', 'plan'],
-    ['refactor', 'plan'],
-    ['test', 'plan'],
-    ['optimize', 'plan'],
+    // Milestone 4: the write-shaped kinds reach `edit`, which maps to the CLI's
+    // `manual` permission mode — the CLI announces each change and its own
+    // write is refused, so nothing lands unreviewed.
+    ['edit', 'edit'],
+    ['refactor', 'edit'],
+    ['test', 'edit'],
+    ['optimize', 'edit'],
   ])('runs %s in %s mode', async (kind, expectedMode) => {
     const { engine, runs } = createFakeEngine();
     const { executor } = createExecutor(engine);
@@ -140,7 +142,7 @@ describe('EngineTaskExecutor', () => {
     expect(run.mode).toBe(expectedMode);
   });
 
-  it('never selects a mode that can write files in Milestone 1', () => {
+  it('never selects a mode that writes without review', () => {
     const { engine, runs } = createFakeEngine();
     const { executor } = createExecutor(engine);
 
@@ -157,8 +159,21 @@ describe('EngineTaskExecutor', () => {
       void executor.execute(context);
     }
 
-    expect(runs.map((run) => run.mode)).not.toContain('edit');
+    // `execute` maps to `acceptEdits`: writes land before anyone sees them.
+    // It belongs to Composer, which takes a checkpoint first, and must never be
+    // reachable from an ordinary queued task.
     expect(runs.map((run) => run.mode)).not.toContain('execute');
+  });
+
+  it('keeps asking a question read-only, whatever the write kinds do', () => {
+    const { engine, runs } = createFakeEngine();
+    const { executor } = createExecutor(engine);
+
+    for (const kind of ['ask', 'explain'] as const) {
+      void executor.execute(contextFor(kind).context);
+    }
+
+    expect(runs.map((run) => run.mode)).toEqual(['plan', 'plan']);
   });
 
   it('marks the task running, attaches the run, and forwards every event', async () => {
