@@ -13,6 +13,7 @@ import {
   type HostToWebviewMessage,
   type ILogger,
   PROTOCOL_VERSION,
+  type ComposerCommand,
   type ReviewDecisionId,
   type SidebarViewId,
   type WebviewToHostMessage,
@@ -44,7 +45,7 @@ export interface SidebarViewProviderDeps {
     readonly models: readonly string[];
     readonly permissionMode: string;
     readonly permissionModes: readonly string[];
-    readonly commands: readonly { readonly name: string; readonly description: string }[];
+    readonly commands: readonly ComposerCommand[];
   };
 }
 

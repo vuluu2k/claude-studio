@@ -19,7 +19,6 @@ import {
 } from '@claude-studio/core';
 import { ContextEngine } from '@claude-studio/context';
 import {
-  CHAT_COMMANDS,
   type Clock,
   type HostCapabilities,
   type IdGenerator,
@@ -40,6 +39,7 @@ import * as vscode from 'vscode';
 const MODEL_CHOICES: readonly string[] = ['', 'opus', 'sonnet', 'haiku'];
 
 import { registerChatParticipant } from './chat/participant.js';
+import { CommandRegistry } from './chat/command-registry.js';
 import { Composer } from './edits/composer.js';
 import { registerInlineEdit } from './edits/inline-edit.js';
 import { TimelineStore } from '@claude-studio/timeline';
@@ -208,6 +208,18 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
     },
   });
 
+  // Declared before the sidebar so `getEngineSettings` can read it, and refreshed
+  // after, so the walk publishes into a webview that exists. The closure below
+  // is only ever called from `refresh()`, which runs once both are constructed.
+  const commandRegistry = new CommandRegistry({
+    ...(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath === undefined
+      ? {}
+      : { workspaceRoot: vscode.workspace.workspaceFolders[0].uri.fsPath }),
+    onChanged: () => {
+      sidebar.refreshState();
+    },
+  });
+
   const sidebar = new SidebarViewProvider({
     extensionUri: context.extensionUri,
     taskQueue,
@@ -241,10 +253,7 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
       models: MODEL_CHOICES,
       permissionMode: modeStatusBar.current(),
       permissionModes: [...CLI_PERMISSION_MODES],
-      commands: CHAT_COMMANDS.map((command) => ({
-        name: command.name,
-        description: command.description,
-      })),
+      commands: commandRegistry.commands,
     }),
     getCapabilities: (): HostCapabilities => ({
       protocolVersion: PROTOCOL_VERSION,
@@ -254,10 +263,15 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
     }),
   });
 
+  // Not awaited: activation must not wait on a filesystem walk. The composer
+  // works from the built-in list until this lands.
+  void commandRegistry.refresh();
+
   context.subscriptions.push(
     broadcaster,
     planGate,
     sidebar,
+    commandRegistry,
     vscode.window.registerWebviewViewProvider(SIDEBAR_VIEW_TYPE, sidebar, {
       // Keep chat scroll position and streaming state when the sidebar is hidden.
       webviewOptions: { retainContextWhenHidden: true },

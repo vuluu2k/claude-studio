@@ -7,6 +7,7 @@
  */
 
 import type {
+  ComposerCommand,
   EngineEvent,
   HostCapabilities,
   HostToWebviewMessage,
@@ -14,6 +15,8 @@ import type {
   TaskSnapshot,
   ReviewFilePayload,
 } from '@claude-studio/shared';
+
+export type { ComposerCommand };
 
 /** One entry in the conversation/timeline. */
 export interface TimelineEntry {
@@ -59,7 +62,7 @@ export interface UiState {
     readonly models: readonly string[];
     readonly permissionMode: string;
     readonly permissionModes: readonly string[];
-    readonly commands: readonly { readonly name: string; readonly description: string }[];
+    readonly commands: readonly ComposerCommand[];
   };
 }
 

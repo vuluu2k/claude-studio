@@ -36,3 +36,29 @@ export const CHAT_COMMANDS: readonly ChatCommandDefinition[] = [
 export function findChatCommand(name: string | undefined): ChatCommandDefinition | undefined {
   return name === undefined ? undefined : CHAT_COMMANDS.find((command) => command.name === name);
 }
+
+/**
+ * Where a command in the composer menu came from.
+ *
+ * Protocol vocabulary rather than an extension detail: the webview groups by it,
+ * so both sides have to agree on the spelling. Ordered by precedence — when two
+ * sources define the same name, the earlier one is what the CLI will run.
+ */
+export const COMMAND_SOURCES = ['studio', 'project', 'user', 'plugin', 'cli'] as const;
+export type CommandSource = (typeof COMMAND_SOURCES)[number];
+
+/** What the user sees in the `/` menu. */
+export interface ComposerCommand {
+  readonly name: string;
+  readonly description: string;
+  readonly source: CommandSource;
+}
+
+/** Heading for a group of commands, keyed by source. */
+export const COMMAND_SOURCE_LABELS: Readonly<Record<CommandSource, string>> = {
+  studio: 'Claude Studio',
+  project: 'This workspace',
+  user: 'Your commands',
+  plugin: 'Plugins',
+  cli: 'Claude Code',
+};

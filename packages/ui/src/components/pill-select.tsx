@@ -1,6 +1,8 @@
 import type { JSX } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
+import type { Choice } from '../state/labels.js';
+
 /**
  * A model/mode picker shaped like Cursor's.
  *
@@ -22,7 +24,7 @@ export function PillSelect({
 }: {
   readonly label: string;
   readonly value: string;
-  readonly options: readonly { readonly value: string; readonly label: string }[];
+  readonly options: readonly Choice[];
   readonly onChange: (value: string) => void;
   /** The primary picker gets a fill; secondary ones stay plain text. */
   readonly filled?: boolean;
@@ -129,7 +131,25 @@ export function PillSelect({
                   commit(option.value);
                 }}
               >
-                {option.label}
+                {/* A tick on the current row: without it the only signal is the
+                    hover highlight, which follows the pointer rather than the
+                    setting, so the menu never says what is actually in force. */}
+                <span className="pill__tick" aria-hidden="true">
+                  {option.value === value ? '✓' : ''}
+                </span>
+                <span className="pill__text">
+                  <span className="pill__name">
+                    {option.label}
+                    {option.risky === true ? (
+                      <span className="pill__risk" title="Can change files without asking">
+                        !
+                      </span>
+                    ) : null}
+                  </span>
+                  {option.detail === undefined ? null : (
+                    <span className="pill__detail">{option.detail}</span>
+                  )}
+                </span>
               </button>
             </li>
           ))}

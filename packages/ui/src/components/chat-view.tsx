@@ -1,8 +1,11 @@
+import { COMMAND_SOURCE_LABELS } from '@claude-studio/shared';
 import type { JSX } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
-import type { TimelineEntry } from '../state/store.js';
+import type { ComposerCommand, TimelineEntry } from '../state/store.js';
+import { filterCommands } from '../state/command-filter.js';
 import { applyTrigger, triggerAt } from '../state/composer-trigger.js';
+import { modelChoices, permissionChoices } from '../state/labels.js';
 import { ComposerMenu, type MenuItem } from './composer-menu.js';
 import { LiveStatus } from './live-status.js';
 import { Markdown } from './markdown.js';
@@ -27,7 +30,7 @@ interface ChatViewProps {
     readonly models: readonly string[];
     readonly permissionMode: string;
     readonly permissionModes: readonly string[];
-    readonly commands: readonly { readonly name: string; readonly description: string }[];
+    readonly commands: readonly ComposerCommand[];
   };
   readonly onEngineSetting: (setting: 'model' | 'permissionMode', value: string) => void;
 }
@@ -85,9 +88,11 @@ export function ChatView({
   const trigger = dismissed ? triggerAt('', 0) : triggerAt(draft, caret);
   const items: readonly MenuItem[] =
     trigger.kind === 'command'
-      ? engine.commands
-          .filter((command) => command.name.startsWith(trigger.query))
-          .map((command) => ({ value: command.name, detail: command.description }))
+      ? filterCommands(engine.commands, trigger.query).map((command) => ({
+          value: command.name,
+          detail: command.description,
+          group: COMMAND_SOURCE_LABELS[command.source],
+        }))
       : trigger.kind === 'file'
         ? fileResults.slice(0, 12).map((path) => ({ value: path }))
         : [];
@@ -283,7 +288,7 @@ export function ChatView({
           <PillSelect
             label="Permission mode"
             value={engine.permissionMode}
-            options={engine.permissionModes.map((mode) => ({ value: mode, label: mode }))}
+            options={permissionChoices(engine.permissionModes)}
             onChange={(value) => {
               onEngineSetting('permissionMode', value);
             }}
@@ -292,10 +297,7 @@ export function ChatView({
           <PillSelect
             label="Model"
             value={engine.model}
-            options={engine.models.map((model) => ({
-              value: model,
-              label: model === '' ? 'Auto' : model,
-            }))}
+            options={modelChoices(engine.models)}
             onChange={(value) => {
               onEngineSetting('model', value);
             }}

@@ -349,7 +349,7 @@ describe('composer data from the host', () => {
         models: ['opus', 'sonnet'],
         permissionMode: 'manual',
         permissionModes: ['plan', 'manual'],
-        commands: [{ name: 'review', description: 'Critique the code' }],
+        commands: [{ name: 'review', description: 'Critique the code', source: 'studio' }],
       },
     ]);
 

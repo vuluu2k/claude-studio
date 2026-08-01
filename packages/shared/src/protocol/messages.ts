@@ -9,6 +9,7 @@
  * instances, no `undefined`-only fields that matter.
  */
 
+import { type ComposerCommand } from './chat-commands.js';
 import { type EngineEventEnvelope, type RunOutcome } from './engine-events.js';
 import { type TaskSnapshot } from './tasks.js';
 import { type SidebarViewId } from './views.js';
@@ -186,8 +187,8 @@ export interface HostEngineSettingsMessage {
   readonly models: readonly string[];
   readonly permissionMode: string;
   readonly permissionModes: readonly string[];
-  /** Slash commands the composer may offer, from the shared catalogue. */
-  readonly commands: readonly { readonly name: string; readonly description: string }[];
+  /** Slash commands the composer may offer: Studio's, the CLI's, and the user's own. */
+  readonly commands: readonly ComposerCommand[];
 }
 
 export type HostToWebviewMessage =
@@ -217,13 +218,32 @@ export function isWebviewToHostMessage(value: unknown): value is WebviewToHostMe
   return typeof type === 'string' && KNOWN_WEBVIEW_MESSAGE_TYPES.has(type);
 }
 
-const KNOWN_WEBVIEW_MESSAGE_TYPES: ReadonlySet<string> = new Set<WebviewToHostMessage['type']>([
-  'webview/ready',
-  'webview/selectView',
-  'webview/submitPrompt',
-  'webview/cancelTask',
-  'webview/retryTask',
-  'webview/executeCommand',
-  'webview/requestState',
-  'webview/log',
-]);
+/**
+ * Every webview message type, as a record rather than a set.
+ *
+ * A `Set<Union>` accepts a subset without complaint, and that is exactly how
+ * this drifted: three message types were added to the union and to the host
+ * router, but not here, so the guard rejected them and the router never saw
+ * them. Nothing failed loudly — the pickers silently stopped changing and
+ * `@` returned no files.
+ *
+ * `Record<Union, true>` is checked for completeness, so the next message type
+ * added to `WebviewToHostMessage` is a compile error until it is listed here.
+ */
+const WEBVIEW_MESSAGE_TYPES: Record<WebviewToHostMessage['type'], true> = {
+  'webview/ready': true,
+  'webview/selectView': true,
+  'webview/submitPrompt': true,
+  'webview/cancelTask': true,
+  'webview/retryTask': true,
+  'webview/executeCommand': true,
+  'webview/requestState': true,
+  'webview/searchFiles': true,
+  'webview/setEngineSetting': true,
+  'webview/reviewDecision': true,
+  'webview/log': true,
+};
+
+const KNOWN_WEBVIEW_MESSAGE_TYPES: ReadonlySet<string> = new Set(
+  Object.keys(WEBVIEW_MESSAGE_TYPES),
+);
