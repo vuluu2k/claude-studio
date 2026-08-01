@@ -12,7 +12,12 @@
  */
 
 import { type IProcessRunner } from '@claude-studio/core';
-import { computeHunks, ReviewSession, type ProposedEdit } from '@claude-studio/diff';
+import {
+  computeHunks,
+  partitionByScope,
+  ReviewSession,
+  type ProposedEdit,
+} from '@claude-studio/diff';
 import { type ILogger, type ReviewDecisionId, type ReviewFilePayload } from '@claude-studio/shared';
 
 import { restoreFromCheckpoint } from '../runtime/checkpoint.js';
@@ -20,6 +25,8 @@ import { restoreFromCheckpoint } from '../runtime/checkpoint.js';
 export interface ComposerDeps {
   readonly processRunner: IProcessRunner;
   readonly cwd: string;
+  /** Absolute workspace root. Edits outside it never enter a review. */
+  readonly workspaceRoot: string | undefined;
   readonly logger: ILogger;
   /** Called whenever the review changes, so the webview can redraw. */
   readonly publish: (files: readonly ReviewFilePayload[]) => void;
@@ -44,6 +51,17 @@ export class Composer {
    * the caller is told rather than the user discovering it at the worst moment.
    */
   begin(edits: readonly ProposedEdit[], checkpointSha: string | undefined): boolean {
+    // Out-of-workspace writes are surfaced and excluded, never silently kept:
+    // an edit the user never hears about is indistinguishable from a bug.
+    const { inside, outside } = partitionByScope(this.#deps.workspaceRoot, edits);
+    if (outside.length > 0) {
+      this.#deps.logger.warn('excluded edits outside the workspace root', {
+        count: outside.length,
+        paths: outside.map((edit) => edit.path),
+      });
+    }
+    edits = inside;
+
     if (edits.length === 0) {
       this.#clear();
       return true;

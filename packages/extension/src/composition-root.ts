@@ -166,6 +166,7 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
   const composer = new Composer({
     processRunner: container.get(Tokens.processRunner),
     cwd: configuration.engine.cwd,
+    workspaceRoot: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath,
     logger: rootLogger,
     publish: (files) => {
       broadcaster.publish({ type: 'host/reviewChanged', files });

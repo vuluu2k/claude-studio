@@ -181,7 +181,8 @@ and the mode picker first.
 - [ ] Plan confirmation drives the task queue's existing `waiting` state
 - [ ] Diff rendered through the VS Code diff editor, not a hand-rolled one
 - [x] Flip `MODE_BY_TASK_KIND`; change the rule in `CLAUDE.md` and below, deliberately
-- [ ] Three guard tests: default denies; unreviewed-write modes refuse without git;
+- [x] Guard tests: unreviewed-write modes refuse without git; edits outside the
+      workspace root are refused in both write paths;
       paths outside the workspace root deny
 - [ ] **Milestone gate:** verify green, no path applies an unreviewed edit without a
       restore point

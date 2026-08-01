@@ -10,7 +10,12 @@
  */
 
 import { type ClaudeEngine } from '@claude-studio/core';
-import { applyEditToText, locateEdit, type ProposedEdit } from '@claude-studio/diff';
+import {
+  applyEditToText,
+  isInsideWorkspace,
+  locateEdit,
+  type ProposedEdit,
+} from '@claude-studio/diff';
 import { DisposableStore, type ILogger } from '@claude-studio/shared';
 import * as vscode from 'vscode';
 
@@ -110,6 +115,8 @@ export function registerInlineEdit(deps: InlineEditDeps): vscode.Disposable {
     setActive(false);
   };
 
+  const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+
   const start = async (): Promise<void> => {
     const editor = vscode.window.activeTextEditor;
     if (!editor) {
@@ -144,6 +151,16 @@ export function registerInlineEdit(deps: InlineEditDeps): vscode.Disposable {
 
     try {
       await collectProposedEdits(run.events, (edit) => {
+        // The spec requires that a write outside the workspace root is never
+        // applied automatically. Refusing here rather than at accept time means
+        // the user is never shown a diff they are not allowed to take.
+        if (!isInsideWorkspace(workspaceRoot, edit.path)) {
+          logger.warn('refused an edit outside the workspace root', { path: edit.path });
+          void vscode.window.showWarningMessage(
+            `Claude proposed a change to ${edit.path}, which is outside this workspace. It was not applied.`,
+          );
+          return;
+        }
         active.show(edit, editor);
         setActive(true);
       });
