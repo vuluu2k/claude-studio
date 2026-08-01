@@ -9,6 +9,12 @@ real captured output. A finding with no evidence line is not a finding.
 
 ## V1 — Permission requests over stream-json
 
+> **⚠ Overturned by [V6](#v6--the-permission-broker-does-exist). Mechanism (iii)
+> exists.** The verdict below was reached by running without the flag that asks
+> for the permission channel, and then concluding from its silence that no
+> channel existed. Everything V1 observed is still accurate; the inference from
+> it was not. Read V6 before relying on any conclusion in this section.
+
 **Verdict: mechanism (iii) does not exist. Mechanism (iv), better than all three
 candidates in the spec, does.**
 
@@ -43,12 +49,12 @@ Intercept the `Edit` tool_use from the stream, render `old_string` → `new_stri
 as an inline diff, and **apply it from the extension** with a `WorkspaceEdit` when
 the user accepts. The CLI never writes.
 
-|                                      | Parses prose | Writes before review | Needs an undocumented protocol |
-| ------------------------------------ | ------------ | -------------------- | ------------------------------ |
-| (i) read-only + parse                | yes          | no                   | no                             |
-| (ii) write then revert               | no           | yes                  | no                             |
-| (iii) permission broker              | no           | no                   | yes — and it does not exist    |
-| **(iv) blocked write, host applies** | **no**       | **no**               | **no**                         |
+|                                      | Parses prose | Writes before review | Needs an undocumented protocol                          |
+| ------------------------------------ | ------------ | -------------------- | ------------------------------------------------------- |
+| (i) read-only + parse                | yes          | no                   | no                                                      |
+| (ii) write then revert               | no           | yes                  | no                                                      |
+| (iii) permission broker              | no           | no                   | yes — ~~and it does not exist~~ **and it does; see V6** |
+| **(iv) blocked write, host applies** | **no**       | **no**               | **no**                                                  |
 
 ### The cost, and what it means for Composer
 
@@ -83,6 +89,75 @@ resolves to `default`. The original conclusion generalised from a single sample.
 Google Drive) and the run carried five hook pairs. `--strict-mcp-config` should be
 added to future probes so the fixture reflects the CLI rather than one developer's
 setup.
+
+## V6 — The permission broker does exist
+
+**Verdict: mechanism (iii) is real, and it is what Cursor's accept/reject is.**
+**Probe:** `scripts/probes/v6-permission-broker.mjs`
+
+`claude --help` does not list `--permission-prompt-tool`, which is why V1 ruled
+the broker out. `@anthropic-ai/claude-agent-sdk` 0.3.220 — Anthropic's own SDK,
+which spawns this same CLI — passes it whenever a `canUseTool` callback is
+given:
+
+```js
+if (canUseTool) {
+  if (permissionPromptToolName)
+    throw Error('canUseTool callback cannot be used with permissionPromptToolName.');
+  args.push('--permission-prompt-tool', 'stdio');
+}
+```
+
+With `--permission-mode manual --permission-prompt-tool stdio`, the CLI asks:
+
+```json
+{
+  "type": "control_request",
+  "request_id": "…",
+  "request": {
+    "subtype": "can_use_tool",
+    "tool_name": "Edit",
+    "input": {
+      "file_path": "…/probe.txt",
+      "old_string": "the value is alpha",
+      "new_string": "the value is beta",
+      "replace_all": false
+    }
+  }
+}
+```
+
+Answering allow, in the SDK's own shape, lets the write land:
+
+```json
+{ "type": "control_response", "response": { "subtype": "success",
+    "request_id": "…", "response": { "behavior": "allow", "updatedInput": { … } } } }
+```
+
+`probe.txt` afterwards: `"the value is beta\n"`. No `is_error` tool_result, so
+the model is never told the edit failed.
+
+### Why this matters more than it looks
+
+Mechanism (iv)'s cost is documented above: the model receives `is_error: true`
+and reasons about a failure that did not happen. That cost is the entire reason
+Composer was given mechanism (ii) — write first, checkpoint, review afterwards —
+and it is why the two surfaces disagree. The broker removes it. One mechanism
+can serve both: the CLI asks, the host shows the diff, the user accepts, the CLI
+writes, and the model's world stays consistent.
+
+`--permission-mode manual` is still required. **Both** flags are needed and the
+first run of this probe proved it the hard way: without `manual` the default
+mode simply performed the edit, no request was ever needed, and the empty
+`control_request` list looked like a negative result. A broker can only be
+observed when something would otherwise block.
+
+### The methodological error in V1
+
+V1 asked "is there a permission channel?" and answered it by running the CLI
+_without requesting one_. Silence was read as absence. The lesson is narrow and
+worth keeping: `--help` is not the CLI's API surface, and a capability that has
+to be switched on cannot be ruled out by an experiment that leaves it off.
 
 ## V2 — CLI slash command passthrough
 
