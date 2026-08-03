@@ -7,7 +7,7 @@
  * extension manifest.
  */
 
-import { COMMAND_IDS, type EngineRunId, type SidebarViewId } from '@claude-studio/shared';
+import { COMMAND_IDS, type EngineRunId } from '@claude-studio/shared';
 
 import { defineCommand } from './command-bus.js';
 
@@ -28,10 +28,6 @@ export interface CancelPayload {
   readonly runId?: EngineRunId;
 }
 
-export interface ShowViewPayload {
-  readonly view: SidebarViewId;
-}
-
 export const Commands = {
   ask: defineCommand<PromptPayload>(COMMAND_IDS.ask, 'Ask'),
   edit: defineCommand<PromptPayload>(COMMAND_IDS.edit, 'Edit'),
@@ -47,8 +43,9 @@ export const Commands = {
   workspaceSummary: defineCommand(COMMAND_IDS.workspaceSummary, 'Workspace Summary'),
   fixDiagnostics: defineCommand<PromptPayload>(COMMAND_IDS.fixDiagnostics, 'Fix Diagnostics'),
   explainError: defineCommand<PromptPayload>(COMMAND_IDS.explainError, 'Explain Error'),
-  showView: defineCommand<ShowViewPayload>(COMMAND_IDS.showView, 'Show View'),
   openSettings: defineCommand(COMMAND_IDS.openSettings, 'Open Settings'),
+  openMemory: defineCommand(COMMAND_IDS.openMemory, 'Edit Workspace Memory'),
+  newChatPanel: defineCommand(COMMAND_IDS.newChatPanel, 'New Chat in Editor'),
   inlineEdit: defineCommand(COMMAND_IDS.inlineEdit, 'Inline Edit'),
   acceptInlineEdit: defineCommand(COMMAND_IDS.acceptInlineEdit, 'Accept Inline Edit'),
   rejectInlineEdit: defineCommand(COMMAND_IDS.rejectInlineEdit, 'Discard Inline Edit'),

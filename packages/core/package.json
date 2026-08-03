@@ -21,6 +21,7 @@
     "clean": "tsc --build --clean"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.115.0",
     "@claude-studio/shared": "workspace:*"
   }
 }

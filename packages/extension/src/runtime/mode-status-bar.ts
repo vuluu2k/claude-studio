@@ -58,8 +58,15 @@ export interface ModeStatusBarDeps {
 
 export interface ModeStatusBar extends vscode.Disposable {
   current(): CliPermissionMode;
-  /** Sets the mode from another surface, e.g. the composer dropdown. */
-  set(mode: CliPermissionMode): void;
+  /**
+   * Sets the mode from another surface, e.g. the composer dropdown.
+   *
+   * Goes through the same checkpoint and policy gate as the status bar's own
+   * picker, and resolves to whether the mode was actually taken — a caller that
+   * renders the mode must echo {@link current} back rather than assume its
+   * request landed.
+   */
+  set(mode: CliPermissionMode): Promise<boolean>;
 }
 
 export function registerModeStatusBar(deps: ModeStatusBarDeps): ModeStatusBar {
@@ -83,6 +90,45 @@ export function registerModeStatusBar(deps: ModeStatusBarDeps): ModeStatusBar {
   };
   render();
 
+  /**
+   * The one road into `current`.
+   *
+   * Every surface that offers the mode — the status bar picker, the composer
+   * dropdown, `/permissions` — arrives here, so the restore-point rule is a
+   * property of changing the mode rather than of one particular button. The
+   * composer used to assign `current` directly and skipped the gate entirely,
+   * which is exactly the shape of bug this collapses.
+   */
+  const apply = async (mode: CliPermissionMode): Promise<boolean> => {
+    // Only take a checkpoint for modes that need one. Doing it unconditionally
+    // would run git on every mode change, including read-only ones.
+    let hasRestorePoint = false;
+    if (REQUIRES_CHECKPOINT.has(mode)) {
+      const sha = await createCheckpoint(deps.processRunner, deps.cwd);
+      hasRestorePoint = sha !== undefined;
+      if (sha !== undefined) {
+        logger.info('restore point created', { sha, mode });
+      }
+    }
+
+    const verdict = canEnableMode(mode, { hasRestorePoint });
+    if (!verdict.allowed) {
+      await vscode.window.showWarningMessage(verdict.reason ?? 'That mode is not available here.');
+      return false;
+    }
+
+    current = mode;
+    render();
+
+    // Strong modes are session-only: selecting one must not quietly outlive the
+    // window. Clearing the stored value is what makes the next launch safe.
+    await deps.context.workspaceState.update(
+      WORKSPACE_STATE_KEY,
+      PERSISTABLE_MODES.has(current) ? current : undefined,
+    );
+    return true;
+  };
+
   const select = async (): Promise<void> => {
     const picked = await vscode.window.showQuickPick(
       CLI_PERMISSION_MODES.map((mode) => ({
@@ -96,47 +142,14 @@ export function registerModeStatusBar(deps: ModeStatusBarDeps): ModeStatusBar {
     if (!picked) {
       return;
     }
-
-    // Only take a checkpoint for modes that need one. Doing it unconditionally
-    // would run git on every mode change, including read-only ones.
-    let hasRestorePoint = false;
-    if (REQUIRES_CHECKPOINT.has(picked.mode)) {
-      const sha = await createCheckpoint(deps.processRunner, deps.cwd);
-      hasRestorePoint = sha !== undefined;
-      if (sha !== undefined) {
-        logger.info('restore point created', { sha, mode: picked.mode });
-      }
-    }
-
-    const verdict = canEnableMode(picked.mode, { hasRestorePoint });
-    if (!verdict.allowed) {
-      await vscode.window.showWarningMessage(verdict.reason ?? 'That mode is not available here.');
-      return;
-    }
-
-    current = picked.mode;
-    render();
-
-    // Strong modes are session-only: selecting one must not quietly outlive the
-    // window. Clearing the stored value is what makes the next launch safe.
-    await deps.context.workspaceState.update(
-      WORKSPACE_STATE_KEY,
-      PERSISTABLE_MODES.has(current) ? current : undefined,
-    );
+    await apply(picked.mode);
   };
 
   store.add(vscode.commands.registerCommand(PICK_MODE_COMMAND, () => void select()));
 
   return {
     current: () => current,
-    set: (mode) => {
-      current = mode;
-      render();
-      void deps.context.workspaceState.update(
-        WORKSPACE_STATE_KEY,
-        PERSISTABLE_MODES.has(mode) ? mode : undefined,
-      );
-    },
+    set: (mode) => apply(mode),
     dispose: () => {
       store.dispose();
     },

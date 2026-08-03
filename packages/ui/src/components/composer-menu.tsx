@@ -1,5 +1,8 @@
+import type { SuggestionKind } from '@claude-studio/shared';
 import type { JSX } from 'react';
 import { useEffect, useRef } from 'react';
+
+import { SuggestionIcon } from './suggestion-icon.js';
 
 /**
  * The `/` and `@` menu.
@@ -14,12 +17,17 @@ import { useEffect, useRef } from 'react';
  * of forty names says nothing about which of them this workspace defines.
  */
 export interface MenuItem {
+  /** What gets inserted into the prompt. */
   readonly value: string;
+  /** What is shown, when it differs from the value — a symbol's bare name. */
+  readonly label?: string;
   readonly detail?: string;
   /** Heading to show above this item when it differs from the one before. */
   readonly group?: string;
   /** Argument shape, drawn after the name in the way a shell usage line reads. */
   readonly hint?: string;
+  /** Drawn as an icon. Absent for slash commands, which are all one thing. */
+  readonly kind?: SuggestionKind;
 }
 
 export function ComposerMenu({
@@ -63,7 +71,8 @@ export function ComposerMenu({
                 onPick(item.value);
               }}
             >
-              <span className="composer-menu__value">{item.value}</span>
+              {item.kind === undefined ? null : <SuggestionIcon kind={item.kind} />}
+              <span className="composer-menu__value">{item.label ?? item.value}</span>
               {item.hint === undefined || item.hint === '' ? null : (
                 <span className="composer-menu__hint">{item.hint}</span>
               )}

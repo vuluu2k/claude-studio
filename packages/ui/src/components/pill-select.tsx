@@ -1,7 +1,18 @@
-import type { JSX } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import type { JSX, Ref } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState } from 'react';
 
 import type { Choice } from '../state/labels.js';
+
+/**
+ * Lets the composer open a picker from a typed command.
+ *
+ * `/permissions` and `/model` are the CLI's names for choices this panel
+ * already presents. Exposing "open yourself" is what lets those commands reach
+ * the existing control instead of growing a second one beside it.
+ */
+export interface PillHandle {
+  readonly open: () => void;
+}
 
 /**
  * A model/mode picker shaped like Cursor's.
@@ -21,6 +32,7 @@ export function PillSelect({
   options,
   onChange,
   filled = false,
+  handleRef,
 }: {
   readonly label: string;
   readonly value: string;
@@ -28,6 +40,7 @@ export function PillSelect({
   readonly onChange: (value: string) => void;
   /** The primary picker gets a fill; secondary ones stay plain text. */
   readonly filled?: boolean;
+  readonly handleRef?: Ref<PillHandle>;
 }): JSX.Element {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -35,6 +48,18 @@ export function PillSelect({
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   const current = options.find((option) => option.value === value);
+
+  const openAt = (): void => {
+    setActive(
+      Math.max(
+        0,
+        options.findIndex((option) => option.value === value),
+      ),
+    );
+    setOpen(true);
+  };
+
+  useImperativeHandle(handleRef, () => ({ open: openAt }));
 
   useEffect(() => {
     if (!open) {
@@ -67,25 +92,34 @@ export function PillSelect({
         aria-expanded={open}
         aria-label={label}
         onClick={() => {
-          setActive(
-            Math.max(
-              0,
-              options.findIndex((option) => option.value === value),
-            ),
-          );
-          setOpen((wasOpen) => !wasOpen);
+          if (open) {
+            setOpen(false);
+            return;
+          }
+          openAt();
         }}
         onKeyDown={(event) => {
           if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
             event.preventDefault();
-            setOpen(true);
+            openAt();
           }
         }}
       >
         <span className="pill__value">{current?.label ?? value}</span>
-        <span className="pill__chevron" aria-hidden="true">
-          ⌄
-        </span>
+        {/* Drawn rather than typed: the `⌄` glyph (U+2304) sits wherever the
+            theme's font puts it inside the em box — on most of them well above
+            the baseline — so it never lines up with the label. An SVG has
+            geometry we control, and `align-items: center` can centre it. */}
+        <svg className="pill__chevron" viewBox="0 0 8 5" aria-hidden="true" focusable="false">
+          <path
+            d="M1 1 4 4 7 1"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
       </button>
 
       {open ? (

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { modelChoice, modelChoices, permissionChoice, permissionChoices } from './labels.js';
+import { API_MODEL_OPTIONS, CLI_MODEL_OPTIONS } from '@claude-studio/shared';
+
+import { modelChoices, permissionChoice, permissionChoices } from './labels.js';
 
 describe('permissionChoice', () => {
   it('names the mode by what it does, not by its CLI identifier', () => {
@@ -30,20 +32,30 @@ describe('permissionChoice', () => {
   });
 });
 
-describe('modelChoice', () => {
-  it('gives the empty default a name a person can read', () => {
-    expect(modelChoice('')).toEqual({
-      value: '',
-      label: 'Auto',
-      detail: 'Whatever the CLI is configured for',
-    });
+describe('modelChoices', () => {
+  it('carries the id through as the value, so the picker sends what the backend takes', () => {
+    // The whole point of the option list: a label is for reading, an id is for
+    // sending, and mixing them is how `--model opus` became a 404 on the API.
+    expect(modelChoices(API_MODEL_OPTIONS).map((choice) => choice.value)).toEqual([
+      'claude-opus-5',
+      'claude-sonnet-5',
+      'claude-haiku-4-5',
+      'claude-fable-5',
+    ]);
   });
 
   it('keeps the order it was given', () => {
-    expect(modelChoices(['', 'opus', 'haiku']).map((choice) => choice.label)).toEqual([
+    expect(modelChoices(CLI_MODEL_OPTIONS).map((choice) => choice.label)).toEqual([
       'Auto',
       'Opus',
+      'Sonnet',
       'Haiku',
+    ]);
+  });
+
+  it('shows a model the host invented, rather than dropping it', () => {
+    expect(modelChoices([{ id: 'gateway/fast', label: 'gateway/fast', detail: 'x' }])).toEqual([
+      { value: 'gateway/fast', label: 'gateway/fast', detail: 'x' },
     ]);
   });
 });

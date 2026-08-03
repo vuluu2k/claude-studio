@@ -7,9 +7,12 @@
  */
 
 import {
+  ApiClaudeEngine,
   CliClaudeEngine,
   CLI_PERMISSION_MODES,
+  Commands,
   isCliPermissionMode,
+  resolveAuth,
   CommandBus,
   NodeProcessRunner,
   ServiceContainer,
@@ -19,6 +22,8 @@ import {
 } from '@claude-studio/core';
 import { ContextEngine } from '@claude-studio/context';
 import {
+  API_MODEL_OPTIONS,
+  CLI_MODEL_OPTIONS,
   type Clock,
   type HostCapabilities,
   type IdGenerator,
@@ -26,23 +31,20 @@ import {
   PROTOCOL_VERSION,
   createIdGenerator,
   systemClock,
+  withConfiguredModel,
   type EngineAvailability,
 } from '@claude-studio/shared';
 import * as vscode from 'vscode';
 
-/**
- * Model aliases offered in the composer.
- *
- * The empty string means "let the CLI decide", which is the honest default: the
- * CLI knows which model it is currently on better than a hardcoded list does.
- */
-const MODEL_CHOICES: readonly string[] = ['', 'opus', 'sonnet', 'haiku'];
-
 import { registerChatParticipant } from './chat/participant.js';
+import { ChatHistory } from './chat/chat-history.js';
+import { nodeTranscriptFileSystem, claudeProjectsRoot } from './chat/transcript-fs.js';
 import { CommandRegistry } from './chat/command-registry.js';
+import { searchContext } from './chat/suggestion-source.js';
 import { Composer } from './edits/composer.js';
 import { PermissionQueue } from './edits/permission-queue.js';
 import { registerInlineEdit } from './edits/inline-edit.js';
+import { registerInlineReview } from './edits/inline-review.js';
 import { TimelineStore } from '@claude-studio/timeline';
 import { ActiveFileSource } from './context/sources/active-file-source.js';
 import { DiagnosticsSource } from './context/sources/diagnostics-source.js';
@@ -54,6 +56,7 @@ import { VsCodeEditorFacade } from './context/vscode-editor-facade.js';
 import { registerCommands } from './commands/register-commands.js';
 import { registerWorkspaceCommands } from './commands/workspace-commands.js';
 import { EngineTaskExecutor } from './runtime/engine-task-executor.js';
+import { createCheckpoint } from './runtime/checkpoint.js';
 import { probeEngine } from './runtime/engine-availability.js';
 import { registerModeStatusBar } from './runtime/mode-status-bar.js';
 import { RunBroadcaster } from './runtime/run-broadcaster.js';
@@ -64,9 +67,13 @@ import { OutputChannelLogger } from './vscode/output-channel-logger.js';
 import {
   affectsStudioConfiguration,
   CONFIG_SECTION,
+  ConfigKeys,
   readConfiguration,
   type StudioConfiguration,
 } from './vscode/configuration.js';
+import { type ChatHostDeps } from './views/chat-host.js';
+import { ChatOwnership } from './views/chat-ownership.js';
+import { ChatPanelManager } from './views/chat-panel-manager.js';
 import { SIDEBAR_VIEW_TYPE, SidebarViewProvider } from './views/sidebar-view-provider.js';
 
 export interface StudioRuntime extends vscode.Disposable {
@@ -110,28 +117,44 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
       ? {}
       : { workspaceRoot: vscode.workspace.workspaceFolders[0].uri.fsPath }),
     logger: rootLogger,
-    publish: (prompt) => {
-      broadcaster.publish({ type: 'host/permissionRequested', prompt });
+    publish: (prompt, runId) => {
+      broadcaster.publish({ type: 'host/permissionRequested', prompt, runId });
       // A blocked run is not something to discover later in a collapsed panel.
-      void sidebar.show('chat');
+      void sidebar.reveal();
     },
     withdraw: (requestId) => {
       broadcaster.publish({ type: 'host/permissionResolved', requestId });
     },
   });
 
-  container.registerSingleton(
-    Tokens.claudeEngine,
-    (resolver) =>
-      new CliClaudeEngine({
-        processRunner: resolver.get(Tokens.processRunner),
-        clock: resolver.get(Tokens.clock),
+  container.registerSingleton(Tokens.claudeEngine, (resolver) => {
+    // Chosen once, at activation. Switching backends mid-session would leave
+    // runs in flight against an engine nobody could cancel, so the setting
+    // takes effect on reload — which is also when the user changed it.
+    if (configuration.backend === 'api') {
+      rootLogger.info('engine backend: Messages API', {
+        model: configuration.api.model,
+        baseUrl: configuration.api.baseUrl === '' ? '(default)' : configuration.api.baseUrl,
+        hasKey: configuration.api.apiKey !== '',
+      });
+      return new ApiClaudeEngine({
         ids: resolver.get(Tokens.ids),
         logger: resolver.get(Tokens.logger),
-        getConfig: resolver.get(Tokens.engineConfigProvider),
-        permissionBroker: (request) => permissionQueue.ask(request),
-      }),
-  );
+        getConfig: () => configuration.api,
+        // No tool executor yet: this backend can answer, not act. Wiring tools
+        // means routing each call through the permission queue and `diff`, and
+        // shipping a half-gated executor would be worse than shipping none.
+      });
+    }
+    return new CliClaudeEngine({
+      processRunner: resolver.get(Tokens.processRunner),
+      clock: resolver.get(Tokens.clock),
+      ids: resolver.get(Tokens.ids),
+      logger: resolver.get(Tokens.logger),
+      getConfig: resolver.get(Tokens.engineConfigProvider),
+      permissionBroker: (request, runId) => permissionQueue.ask(request, runId),
+    });
+  });
 
   container.registerSingleton(
     Tokens.commandBus,
@@ -173,6 +196,22 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
           planGate,
           clock: resolver.get(Tokens.clock),
           logger: resolver.get(Tokens.logger),
+          review: {
+            checkpoint: () =>
+              createCheckpoint(resolver.get(Tokens.processRunner), configuration.engine.cwd),
+            begin: async (edits, sha) => {
+              const revertible = await composer.begin(edits, sha);
+              if (!revertible) {
+                // Said once, where it matters: the changes are on disk and
+                // Reject has nothing to put back. Silence here would let a user
+                // press Reject and watch nothing happen.
+                sidebar.notify(
+                  'warning',
+                  'No restore point could be taken, so rejecting a change cannot undo it.',
+                );
+              }
+            },
+          },
         }),
         clock: resolver.get(Tokens.clock),
         ids: resolver.get(Tokens.ids),
@@ -223,6 +262,26 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
     cwd: configuration.engine.cwd,
     workspaceRoot: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath,
     logger: rootLogger,
+    fs: {
+      // `workspace.fs` rather than `node:fs`: it goes through VS Code, so a
+      // file open in an editor sees the rewrite instead of silently diverging
+      // from what is on disk.
+      read: async (path) => {
+        try {
+          return new TextDecoder().decode(
+            await vscode.workspace.fs.readFile(vscode.Uri.file(path)),
+          );
+        } catch {
+          return undefined;
+        }
+      },
+      write: async (path, content) => {
+        await vscode.workspace.fs.writeFile(
+          vscode.Uri.file(path),
+          new TextEncoder().encode(content),
+        );
+      },
+    },
     publish: (files) => {
       broadcaster.publish({ type: 'host/reviewChanged', files });
     },
@@ -240,50 +299,149 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
     },
   });
 
-  const sidebar = new SidebarViewProvider({
-    extensionUri: context.extensionUri,
+  const chatHistory = new ChatHistory({
+    fs: nodeTranscriptFileSystem,
+    projectsRoot: claudeProjectsRoot(),
+    cwd: configuration.engine.cwd,
+    store: {
+      get: (key) => context.workspaceState.get(key),
+      update: (key, value) => context.workspaceState.update(key, value),
+    },
+    logger: rootLogger,
+  });
+
+  // The index learns session ids from the task queue rather than from the
+  // engine: a task already carries the id the CLI reported, and subscribing
+  // here keeps the history service out of the run path entirely.
+  context.subscriptions.push(
+    taskQueue.onDidChange((tasks) => {
+      for (const task of tasks) {
+        if (task.sessionId !== undefined && task.sessionId !== '') {
+          chatHistory.record(task.sessionId, task.title, task.updatedAt);
+        }
+      }
+    }),
+  );
+
+  const ownership = new ChatOwnership();
+
+  /**
+   * Everything a chat needs, whichever surface it is drawn on.
+   *
+   * `reveal` is the only part that differs between the sidebar and an editor
+   * tab, so it is a parameter: a blocked run has to bring *its own* chat
+   * forward, not whichever one happens to be the sidebar's.
+   */
+  const chatHostDeps = (reveal: () => void | Promise<void>): ChatHostDeps => ({
     taskQueue,
     commandBus,
     broadcaster,
     logger: rootLogger,
+    reveal,
     decideReview: (decision, path) => {
       void composer.decide(decision, path);
     },
-    decidePermission: (requestId, decision) => {
-      permissionQueue.decide(requestId, decision);
+    decidePermission: (requestId, decision, rejectedLines) => {
+      permissionQueue.decide(requestId, decision, rejectedLines);
     },
-    searchFiles: async (query) => {
-      // The host searches; the webview has no filesystem of its own. Excluding
-      // node_modules matters more than it looks — without it the first twelve
-      // results for almost any query are dependencies.
-      const pattern = query === '' ? '**/*' : `**/*${query}*`;
-      const found = await vscode.workspace.findFiles(pattern, '**/node_modules/**', 50);
-      return found.map((uri) => vscode.workspace.asRelativePath(uri, false)).sort();
-    },
-    setEngineSetting: (setting, value) => {
+    // The host searches: the webview has neither a filesystem nor a language
+    // server, and both are what make the answer worth ranking.
+    searchFiles: (query) => searchContext(query),
+    setEngineSetting: async (setting, value) => {
       if (setting === 'model') {
-        void vscode.workspace
+        // Which setting depends on which engine is running: `engine.model` is a
+        // CLI alias, `api.model` is a full model id, and writing one while the
+        // other is in use is a control that changes nothing.
+        await vscode.workspace
           .getConfiguration(CONFIG_SECTION)
-          .update('engine.model', value, vscode.ConfigurationTarget.Workspace);
+          .update(
+            configuration.backend === 'api' ? ConfigKeys.apiModel : ConfigKeys.engineModel,
+            value,
+            vscode.ConfigurationTarget.Workspace,
+          );
+        // Refreshed here rather than left to `onDidChangeConfiguration`: the
+        // order of that event against this promise is not ours to rely on, and
+        // the caller echoes the snapshot the moment we return.
+        configuration = readConfiguration();
         return;
       }
       if (isCliPermissionMode(value)) {
-        modeStatusBar.set(value);
+        // Awaited, not fired and forgotten: a mode needing a restore point runs
+        // git and can be refused, and the caller echoes the snapshot as soon as
+        // we return. Returning early would show the composer a mode that was
+        // never taken.
+        await modeStatusBar.set(value);
       }
     },
-    getEngineSettings: () => ({
-      model: configuration.engine.model,
-      models: MODEL_CHOICES,
-      permissionMode: modeStatusBar.current(),
-      permissionModes: [...CLI_PERMISSION_MODES],
-      commands: commandRegistry.commands,
-    }),
+    openAtLine: async (path, line) => {
+      // The path in a prompt is workspace-relative where it could be made so,
+      // which is what the heading shows — resolved back against the folder
+      // rather than guessed at.
+      const folder = vscode.workspace.workspaceFolders?.[0];
+      const uri =
+        folder === undefined || path.startsWith('/')
+          ? vscode.Uri.file(path)
+          : vscode.Uri.joinPath(folder.uri, path);
+      try {
+        const document = await vscode.workspace.openTextDocument(uri);
+        const at = new vscode.Position(Math.max(0, Math.min(line, document.lineCount - 1)), 0);
+        await vscode.window.showTextDocument(document, {
+          selection: new vscode.Range(at, at),
+          // Beside, not on top: the point is to read the change next to the
+          // question about it.
+          viewColumn: vscode.ViewColumn.Active,
+          preserveFocus: true,
+        });
+      } catch (error) {
+        rootLogger.info('could not open a reviewed file', {
+          path,
+          reason: error instanceof Error ? error.message : String(error),
+        });
+      }
+    },
+    listChats: () => chatHistory.list(),
+    readChat: (sessionId) => chatHistory.read(sessionId),
+    startNewChat: () => {
+      chatHistory.startNewChat();
+    },
+    getEngineSettings: () => {
+      const api = configuration.backend === 'api';
+      const model = api ? configuration.api.model : configuration.engine.model;
+      return {
+        model,
+        // Widened by whatever is configured, so a gateway's own model name shows
+        // as itself instead of the picker reading as some model nobody chose.
+        models: withConfiguredModel(api ? API_MODEL_OPTIONS : CLI_MODEL_OPTIONS, model),
+        permissionMode: modeStatusBar.current(),
+        // The Messages API backend has no permission modes: it is sent no tools
+        // at all, so there is nothing for a mode to permit. An empty list is the
+        // composer's signal to hide the picker rather than show a dead control.
+        permissionModes: api ? [] : [...CLI_PERMISSION_MODES],
+        commands: commandRegistry.commands,
+      };
+    },
     getCapabilities: (): HostCapabilities => ({
       protocolVersion: PROTOCOL_VERSION,
       extensionVersion: readExtensionVersion(context),
       engine: engineAvailability,
       ...(vscode.workspace.name === undefined ? {} : { workspaceName: vscode.workspace.name }),
     }),
+  });
+
+  // Annotated because `reveal` closes over `sidebar` itself: the call is lazy,
+  // but without the type TypeScript cannot infer a binding used in its own
+  // initializer.
+  const sidebar: SidebarViewProvider = new SidebarViewProvider({
+    ...chatHostDeps(() => sidebar.reveal()),
+    extensionUri: context.extensionUri,
+    ownership,
+  });
+
+  const chatPanels = new ChatPanelManager({
+    extensionUri: context.extensionUri,
+    ownership,
+    logger: rootLogger,
+    createHostDeps: (reveal) => chatHostDeps(reveal),
   });
 
   // Not awaited: activation must not wait on a filesystem walk. The composer
@@ -294,6 +452,7 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
     broadcaster,
     planGate,
     sidebar,
+    chatPanels,
     commandRegistry,
     permissionQueue,
     vscode.window.registerWebviewViewProvider(SIDEBAR_VIEW_TYPE, sidebar, {
@@ -301,6 +460,14 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
       webviewOptions: { retainContextWhenHidden: true },
     }),
     registerCommands({ commandBus, taskQueue, sidebar, contextEngine, logger: rootLogger }),
+    commandBus.register(Commands.newChatPanel, () => {
+      chatPanels.open();
+    }),
+    registerInlineReview({
+      composer,
+      logger: rootLogger,
+      workspaceRoot: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath,
+    }),
     safeRegister('chat participant', rootLogger, () =>
       registerChatParticipant({
         engine: container.get(Tokens.claudeEngine),
@@ -334,28 +501,60 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
       }
       configuration = readConfiguration();
       rootLogger.setLevel(configuration.logLevel);
+      // The model picker mirrors configuration, so a change made in the
+      // Settings editor has to reach it too — otherwise the pill keeps
+      // advertising a model the next run will not use.
+      sidebar.refreshState();
       rootLogger.info('configuration reloaded');
     }),
     container,
   );
 
-  // Probing spawns a process, so it must not block activation.
-  void probeEngine({
-    processRunner: container.get(Tokens.processRunner),
-    executable: configuration.engine.executable,
-    cwd: configuration.engine.cwd,
-    logger: rootLogger,
-  }).then((availability) => {
-    engineAvailability = availability;
-    // The webview may already have its initial state; push the probe result.
-    sidebar.refreshState();
-    if (!availability.available) {
+  if (configuration.backend === 'api') {
+    // The CLI is not in the request path, so probing it would report on
+    // something that is not running the work — and, worse, would disable the
+    // composer on a machine that has no CLI but a perfectly good API key.
+    // What "available" means here is instead: do we have somewhere to send a
+    // request, and something to authenticate it with.
+    const auth = resolveAuth(configuration.api);
+    const endpoint =
+      configuration.api.baseUrl === '' ? 'api.anthropic.com' : configuration.api.baseUrl;
+    engineAvailability = {
+      // `none` is not a hard failure: the SDK resolves its own credential
+      // sources, so a request may still authenticate. It is reported as a
+      // problem because it is the likeliest reason one will not.
+      available: true,
+      executable: endpoint,
+      version: `${configuration.api.model} via ${endpoint}`,
+      ...(auth.kind === 'none'
+        ? { problem: 'No API key or auth token configured; the SDK will look for its own.' }
+        : {}),
+    };
+    if (auth.kind === 'none') {
       sidebar.notify(
-        'error',
-        `Claude Code CLI not usable ('${availability.executable}'): ${availability.problem ?? 'unknown problem'}`,
+        'warning',
+        'No Anthropic credential is configured. Set ANTHROPIC_API_KEY, or claudeStudio.api.key in Settings.',
       );
     }
-  });
+  } else {
+    // Probing spawns a process, so it must not block activation.
+    void probeEngine({
+      processRunner: container.get(Tokens.processRunner),
+      executable: configuration.engine.executable,
+      cwd: configuration.engine.cwd,
+      logger: rootLogger,
+    }).then((availability) => {
+      engineAvailability = availability;
+      // The webview may already have its initial state; push the probe result.
+      sidebar.refreshState();
+      if (!availability.available) {
+        sidebar.notify(
+          'error',
+          `Claude Code CLI not usable ('${availability.executable}'): ${availability.problem ?? 'unknown problem'}`,
+        );
+      }
+    });
+  }
 
   return {
     container,

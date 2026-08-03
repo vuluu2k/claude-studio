@@ -64,8 +64,19 @@ export interface CliClaudeEngineDeps {
   readonly permissionBroker?: PermissionBroker;
 }
 
-/** Answers a permission request. Rejecting is reported to the CLI as an error. */
-export type PermissionBroker = (request: PermissionRequest) => Promise<PermissionDecision>;
+/**
+ * Answers a permission request. Rejecting is reported to the CLI as an error.
+ *
+ * `runId` is passed separately rather than folded into the request because the
+ * request is the CLI's own shape, parsed off the wire, and the run is ours. The
+ * host needs it to know *which conversation* is blocked: the broker is one
+ * function for the whole engine, so without it a second chat's question is
+ * indistinguishable from the first's.
+ */
+export type PermissionBroker = (
+  request: PermissionRequest,
+  runId: EngineRunId,
+) => Promise<PermissionDecision>;
 
 const EMPTY_USAGE = {
   inputTokens: 0,
@@ -437,7 +448,7 @@ class CliEngineRun implements EngineRun {
     }
 
     try {
-      const decision = await deps.permissionBroker(request);
+      const decision = await deps.permissionBroker(request, this.id);
       handle.write(buildPermissionResponse(request.requestId, decision));
       logger.debug('permission answered', {
         tool: request.toolName,

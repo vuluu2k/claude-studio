@@ -5,6 +5,8 @@ export * from './di/tokens.js';
 export * from './engine/auth-env.js';
 export * from './engine/claude-engine.js';
 export * from './engine/cli-args.js';
+export * from './engine/api-claude-engine.js';
+export * from './engine/api-stream-mapper.js';
 export * from './engine/cli-claude-engine.js';
 export * from './engine/control-protocol.js';
 export * from './engine/engine-config.js';

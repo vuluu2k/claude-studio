@@ -7,9 +7,13 @@
  */
 
 import {
+  DEFAULT_API_ENGINE_CONFIG,
   DEFAULT_ENGINE_CONFIG,
   isAuthSource,
+  isEngineBackend,
+  type ApiEngineConfig,
   type AuthSource,
+  type EngineBackend,
   type EngineConfig,
 } from '@claude-studio/core';
 import { LOG_LEVELS, type LogLevel } from '@claude-studio/shared';
@@ -26,12 +30,22 @@ export const ConfigKeys = {
   engineStrictMcpConfig: 'engine.strictMcpConfig',
   engineIncludeHookEvents: 'engine.includeHookEvents',
   engineAuthSource: 'engine.authSource',
+  engineBackend: 'engine.backend',
+  apiBaseUrl: 'api.baseUrl',
+  apiKey: 'api.key',
+  apiAuthToken: 'api.authToken',
+  apiModel: 'api.model',
+  apiMaxTokens: 'api.maxTokens',
+  apiEffort: 'api.effort',
   tasksConcurrency: 'tasks.concurrency',
   logLevel: 'logLevel',
 } as const;
 
 export interface StudioConfiguration {
   readonly engine: EngineConfig;
+  /** Which engine drives runs: the CLI, or the Messages API directly. */
+  readonly backend: EngineBackend;
+  readonly api: ApiEngineConfig;
   readonly tasksConcurrency: number;
   readonly logLevel: LogLevel;
 }
@@ -82,6 +96,34 @@ export function readConfiguration(cwd = resolveWorkspaceCwd()): StudioConfigurat
         DEFAULT_ENGINE_CONFIG.includeHookEvents,
       authSource: toAuthSource(section.get<string>(ConfigKeys.engineAuthSource)),
     },
+    backend: toBackend(section.get<string>(ConfigKeys.engineBackend)),
+    api: {
+      ...DEFAULT_API_ENGINE_CONFIG,
+      // Every credential here follows the same rule: the environment wins, the
+      // setting is the fallback. A secret in settings.json is copied between
+      // machines by Settings Sync and is easy to commit from a workspace file,
+      // so a user who exports it instead should not have to also type it in.
+      // This is also what makes "pick it up if it is already on the machine"
+      // work — a shell that exports these is all the configuration needed.
+      baseUrl: nonEmpty(
+        process.env['ANTHROPIC_BASE_URL'],
+        (section.get<string>(ConfigKeys.apiBaseUrl) ?? '').trim(),
+      ),
+      apiKey: nonEmpty(
+        process.env['ANTHROPIC_API_KEY'],
+        (section.get<string>(ConfigKeys.apiKey) ?? '').trim(),
+      ),
+      authToken: nonEmpty(
+        process.env['ANTHROPIC_AUTH_TOKEN'],
+        (section.get<string>(ConfigKeys.apiAuthToken) ?? '').trim(),
+      ),
+      model: nonEmpty(section.get<string>(ConfigKeys.apiModel), DEFAULT_API_ENGINE_CONFIG.model),
+      maxTokens: positive(
+        section.get<number>(ConfigKeys.apiMaxTokens),
+        DEFAULT_API_ENGINE_CONFIG.maxTokens,
+      ),
+      effort: (section.get<string>(ConfigKeys.apiEffort) ?? '').trim(),
+    },
     tasksConcurrency: positive(section.get<number>(ConfigKeys.tasksConcurrency), 1),
     logLevel: toLogLevel(section.get<string>(ConfigKeys.logLevel)),
   };
@@ -98,6 +140,11 @@ function nonEmpty(value: string | undefined, fallback: string): string {
 
 function positive(value: number | undefined, fallback: number): number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : fallback;
+}
+
+/** Anything unrecognised falls back to the CLI — the engine that always works. */
+function toBackend(value: string | undefined): EngineBackend {
+  return isEngineBackend(value) ? value : 'cli';
 }
 
 function toLogLevel(value: string | undefined): LogLevel {

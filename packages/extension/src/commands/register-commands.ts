@@ -19,7 +19,6 @@ import {
   type ILogger,
   type TaskKind,
   type TaskState,
-  isSidebarViewId,
 } from '@claude-studio/shared';
 import { type ContextEngine } from '@claude-studio/context';
 import * as vscode from 'vscode';
@@ -193,7 +192,7 @@ export function registerCommands(deps: RegisterCommandsDeps): IDisposable {
       prompt,
       ...(contextText === '' ? {} : { systemPromptAppend: contextText }),
     });
-    await sidebar.show('chat');
+    await sidebar.reveal();
   };
 
   for (const { descriptor, spec } of PROMPT_COMMANDS) {
@@ -219,7 +218,7 @@ export function registerCommands(deps: RegisterCommandsDeps): IDisposable {
         prompt,
         resumeSessionId: latest.sessionId,
       });
-      await sidebar.show('chat');
+      await sidebar.reveal();
     }),
   );
 
@@ -231,7 +230,7 @@ export function registerCommands(deps: RegisterCommandsDeps): IDisposable {
         prompt,
         resumeSessionId: sessionId,
       });
-      await sidebar.show('chat');
+      await sidebar.reveal();
     }),
   );
 
@@ -262,19 +261,31 @@ export function registerCommands(deps: RegisterCommandsDeps): IDisposable {
         prompt:
           'Summarise this workspace: its purpose, stack, entry points, and how the main packages relate. Read only what you need.',
       });
-      await sidebar.show('workspace');
-    }),
-  );
-
-  store.add(
-    commandBus.register(Commands.showView, async ({ view }) => {
-      await sidebar.show(isSidebarViewId(view) ? view : 'chat');
+      await sidebar.reveal();
     }),
   );
 
   store.add(
     commandBus.register(Commands.openSettings, async () => {
       await vscode.commands.executeCommand('workbench.action.openSettings', CONFIG_SECTION);
+    }),
+  );
+
+  store.add(
+    commandBus.register(Commands.openMemory, async () => {
+      const folder = vscode.workspace.workspaceFolders?.[0];
+      if (folder === undefined) {
+        sidebar.notify('warning', 'Open a folder before editing workspace memory.');
+        return;
+      }
+      const memory = vscode.Uri.joinPath(folder.uri, 'CLAUDE.md');
+      // Opened even when absent: an untitled-but-named document is how VS Code
+      // lets you create a file by saving it, and refusing here would mean the
+      // command only works for workspaces that already have memory.
+      const document = await vscode.workspace
+        .openTextDocument(memory)
+        .then(undefined, async () => vscode.workspace.openTextDocument({ language: 'markdown' }));
+      await vscode.window.showTextDocument(document);
     }),
   );
 

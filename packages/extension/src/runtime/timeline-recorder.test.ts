@@ -40,7 +40,7 @@ describe('recordBroadcastsInTimeline', () => {
   it('ignores messages that are not engine events', () => {
     const { broadcaster, timeline } = wired();
 
-    broadcaster.publish({ type: 'host/viewChanged', view: 'chat' });
+    broadcaster.publish({ type: 'host/chatList', chats: [] });
 
     expect(timeline.entries()).toEqual([]);
   });

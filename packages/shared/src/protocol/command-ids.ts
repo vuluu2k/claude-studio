@@ -25,8 +25,9 @@ export const COMMAND_IDS = {
   workspaceSummary: `${COMMAND_ID_PREFIX}.workspaceSummary`,
   fixDiagnostics: `${COMMAND_ID_PREFIX}.fixDiagnostics`,
   explainError: `${COMMAND_ID_PREFIX}.explainError`,
-  showView: `${COMMAND_ID_PREFIX}.showView`,
   openSettings: `${COMMAND_ID_PREFIX}.openSettings`,
+  openMemory: `${COMMAND_ID_PREFIX}.openMemory`,
+  newChatPanel: `${COMMAND_ID_PREFIX}.newChatPanel`,
   // Cmd+K. Accept and discard are keyboard-only — the manifest hides them from
   // the palette, where they would offer an action with nothing to act on.
   inlineEdit: `${COMMAND_ID_PREFIX}.inlineEdit`,

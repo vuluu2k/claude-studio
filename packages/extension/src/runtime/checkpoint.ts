@@ -37,6 +37,39 @@ export async function createCheckpoint(
 }
 
 /**
+ * One file's contents as of the checkpoint.
+ *
+ * Line-level review needs the original text, not just the ability to restore
+ * it: the content the user is assembling — the original with some of the run's
+ * changes applied — has never existed on disk, so it has to be built.
+ *
+ * `undefined` covers both "the file did not exist then" (the run created it)
+ * and "git could not tell us". The caller treats the first as an empty original
+ * and must not treat either as a reason to fail the review.
+ */
+export async function readFromCheckpoint(
+  runner: IProcessRunner,
+  cwd: string,
+  sha: string,
+  path: string,
+): Promise<string | undefined> {
+  const handle = runner.spawn({ executable: 'git', args: ['show', `${sha}:${path}`], cwd });
+
+  let stdout = '';
+  const subscription = handle.onStdout((chunk) => {
+    stdout += chunk;
+  });
+
+  try {
+    const exit = await handle.exited;
+    return exit.code === 0 ? stdout : undefined;
+  } finally {
+    subscription.dispose();
+    handle.dispose();
+  }
+}
+
+/**
  * Puts rejected files back the way the checkpoint found them.
  *
  * `git checkout <sha> -- <paths>` touches only the listed paths. The empty-list

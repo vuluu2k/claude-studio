@@ -12,6 +12,7 @@ import {
   type TaskExecutionContext,
   type TaskExecutionOutcome,
 } from '@claude-studio/core';
+import { proposedEditFromEvent, type ProposedEdit } from '@claude-studio/diff';
 import { type Clock, type ILogger, type TaskKind, onAbort } from '@claude-studio/shared';
 
 import { DeltaCoalescer } from './delta-coalescer.js';
@@ -60,6 +61,19 @@ export interface EngineTaskExecutorDeps {
   readonly clock: Clock;
   readonly broadcaster: RunBroadcaster;
   readonly logger: ILogger;
+  /**
+   * Opens an after-the-fact review of what a run wrote.
+   *
+   * Optional because a fake engine in a test has nothing to review, and because
+   * a workspace that is not a git repository cannot produce a restore point —
+   * in which case `checkpoint` returns `undefined` and the review renders
+   * without the ability to revert, which the Composer reports to its caller.
+   */
+  readonly review?: {
+    /** Taken before the run, so there is something to revert to. */
+    readonly checkpoint: () => Promise<string | undefined>;
+    readonly begin: (edits: readonly ProposedEdit[], sha: string | undefined) => Promise<void>;
+  };
 }
 
 export class EngineTaskExecutor implements ITaskExecutor {
@@ -139,8 +153,15 @@ export class EngineTaskExecutor implements ITaskExecutor {
   }
 
   async #runOnce(context: TaskExecutionContext, mode: EngineMode): Promise<TaskExecutionOutcome> {
-    const { engine, broadcaster, logger } = this.#deps;
+    const { engine, broadcaster, logger, review } = this.#deps;
     const { definition } = context;
+
+    // Taken before anything runs, and only for a mode that can write: a
+    // read-only run has nothing to revert, and shelling out to git on every
+    // question would put a process spawn in front of every answer.
+    const checkpointSha =
+      review !== undefined && mode === 'edit' ? await review.checkpoint() : undefined;
+    const proposed: ProposedEdit[] = [];
 
     const run = engine.stream({
       prompt: definition.prompt,
@@ -170,10 +191,22 @@ export class EngineTaskExecutor implements ITaskExecutor {
 
     try {
       for await (const event of run.events) {
+        const edit = proposedEditFromEvent(event);
+        if (edit !== undefined) {
+          proposed.push(edit);
+        }
         coalescer.push(event);
       }
       coalescer.flush();
       const summary = await run.completed;
+
+      // After the events, not during: a review opened mid-run would be a
+      // moving target, and the files are only settled once the CLI has stopped
+      // writing to them.
+      if (review !== undefined && proposed.length > 0) {
+        await review.begin(proposed, checkpointSha);
+      }
+
       logger.debug('run finished', {
         taskId: context.taskId,
         outcome: summary.outcome,

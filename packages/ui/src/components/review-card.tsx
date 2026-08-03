@@ -1,15 +1,29 @@
 import type { ReviewDecisionId, ReviewFilePayload } from '@claude-studio/shared';
+import type { JSX } from 'react';
 
 import { postToHost } from '../bridge/vscode-api.js';
 
 /**
- * Composer review.
+ * A proposed write, decided where it happened.
  *
- * The host owns the decisions; this view only reports what the user pressed and
- * renders whatever comes back. Keeping the state one-directional is what stops
- * the panel and the disk disagreeing about what was accepted.
+ * This used to be a whole sidebar view. Sending the user to another tab to
+ * accept a change put the diff somewhere other than the sentence that explained
+ * it, and the tab said "Nothing is waiting for review" for most of its life.
+ * In the transcript the change sits directly under the turn that produced it.
+ *
+ * The host owns the decisions; this only reports what was pressed and draws
+ * what comes back. One direction is what stops the panel and the disk
+ * disagreeing about what was kept.
  */
-export function ReviewView({ files }: { readonly files: readonly ReviewFilePayload[] }) {
+export function ReviewCard({
+  files,
+}: {
+  readonly files: readonly ReviewFilePayload[];
+}): JSX.Element | null {
+  if (files.length === 0) {
+    return null;
+  }
+
   // `path` is omitted rather than sent as undefined: exactOptionalPropertyTypes
   // is on, and the host distinguishes "this file" from "all files" by absence.
   const decide = (decision: ReviewDecisionId, path?: string): void => {
@@ -20,17 +34,6 @@ export function ReviewView({ files }: { readonly files: readonly ReviewFilePaylo
     );
   };
 
-  if (files.length === 0) {
-    return (
-      <div className="empty">
-        <p>Nothing is waiting for review.</p>
-        <p className="muted">
-          Changes proposed by an agent appear here, grouped by file, before anything is kept.
-        </p>
-      </div>
-    );
-  }
-
   const pending = files.filter((file) => file.decision === 'pending').length;
 
   return (
@@ -40,24 +43,26 @@ export function ReviewView({ files }: { readonly files: readonly ReviewFilePaylo
           {files.length} file{files.length === 1 ? '' : 's'}
           {pending > 0 ? ` · ${String(pending)} awaiting you` : ' · all decided'}
         </span>
-        <span className="review-actions">
-          <button
-            type="button"
-            onClick={() => {
-              decide('accepted');
-            }}
-          >
-            Accept all
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              decide('rejected');
-            }}
-          >
-            Reject all
-          </button>
-        </span>
+        {pending > 0 ? (
+          <span className="review-actions">
+            <button
+              type="button"
+              onClick={() => {
+                decide('accepted');
+              }}
+            >
+              Accept all
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                decide('rejected');
+              }}
+            >
+              Reject all
+            </button>
+          </span>
+        ) : null}
       </header>
 
       {files.map((file) => (

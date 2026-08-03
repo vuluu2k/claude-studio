@@ -7,12 +7,14 @@
  */
 
 import type {
+  ChatSummary,
   ComposerCommand,
+  ContextSuggestion,
   PermissionPromptPayload,
   EngineEvent,
   HostCapabilities,
   HostToWebviewMessage,
-  SidebarViewId,
+  ModelOption,
   TaskSnapshot,
   ReviewFilePayload,
 } from '@claude-studio/shared';
@@ -30,6 +32,15 @@ export interface TimelineEntry {
   readonly toolName?: string;
   readonly isError?: boolean;
   /**
+   * Who said it, when that cannot be inferred.
+   *
+   * A live entry is attributable by its `taskId` — the empty string is the
+   * user, because only a locally-submitted prompt has no run behind it. A
+   * restored entry has no run at all, so both speakers would look like the
+   * user and a whole reopened conversation would read as a monologue.
+   */
+  readonly role?: 'user' | 'assistant';
+  /**
    * Set while an entry is being built from token deltas. The final `text` event
    * for the same block carries the whole block, so it must replace what the
    * deltas accumulated rather than append to it.
@@ -38,7 +49,6 @@ export interface TimelineEntry {
 }
 
 export interface UiState {
-  readonly activeView: SidebarViewId;
   readonly capabilities?: HostCapabilities;
   readonly tasks: readonly TaskSnapshot[];
   readonly entries: readonly TimelineEntry[];
@@ -50,13 +60,27 @@ export interface UiState {
   /** Sessions older than this are not resumed. Moved forward by "New chat". */
   readonly chatStartedAt: number;
   /**
-   * Set once the user picks a view themselves. Progressive disclosure only
-   * chooses for them until they have expressed a preference; after that a
-   * sidebar that jumps elsewhere is rude rather than helpful.
+   * Set while a past conversation is open, and what the next prompt resumes.
+   *
+   * Without it a reopened chat would look continued but start a fresh session
+   * the moment the user typed: the transcript on screen would have no bearing
+   * on what the CLI had been told.
    */
-  readonly userSelectedView?: SidebarViewId;
-  /** File paths matching the current @-query. */
-  readonly fileResults: readonly string[];
+  readonly resumedSessionId?: string;
+  /** True while the history panel is showing. */
+  readonly historyOpen: boolean;
+  /** Past conversations, newest first. Empty until the host answers. */
+  readonly chats: readonly ChatSummary[];
+  /**
+   * Set when a reopened chat's transcript could not be read.
+   *
+   * The panel needs to say so: an empty transcript under a title the user just
+   * clicked otherwise reads as a bug, when in fact the session is intact and
+   * only its recorded text was unavailable.
+   */
+  readonly restoreFailed?: boolean;
+  /** Files and symbols matching the current @-query, ranked by the host. */
+  readonly fileResults: readonly ContextSuggestion[];
   /**
    * The write Claude is blocked on, if any.
    *
@@ -67,7 +91,7 @@ export interface UiState {
   /** Engine settings the composer can change. Empty until the host reports them. */
   readonly engine: {
     readonly model: string;
-    readonly models: readonly string[];
+    readonly models: readonly ModelOption[];
     readonly permissionMode: string;
     readonly permissionModes: readonly string[];
     readonly commands: readonly ComposerCommand[];
@@ -82,11 +106,12 @@ export interface UiState {
 const MAX_ENTRIES = 2000;
 
 export const initialState: UiState = {
-  activeView: 'chat',
   tasks: [],
   entries: [],
   review: [],
   chatStartedAt: 0,
+  historyOpen: false,
+  chats: [],
   fileResults: [],
   engine: { model: '', models: [], permissionMode: '', permissionModes: [], commands: [] },
 };
@@ -100,9 +125,20 @@ export type UiAction =
       /** Passed in rather than read from the clock, so the reducer stays pure. */
       readonly timestamp: number;
     }
-  | { readonly type: 'selectView'; readonly view: SidebarViewId }
   | { readonly type: 'dismissNotice' }
   | { readonly type: 'newChat'; readonly timestamp: number }
+  | { readonly type: 'setHistoryOpen'; readonly open: boolean }
+  | {
+      /**
+       * Something Studio itself has to say, placed in the transcript.
+       *
+       * `/help` answers here rather than in a dialog: the question was asked in
+       * the conversation, so the answer belongs in it and stays scrollable.
+       */
+      readonly type: 'localNote';
+      readonly text: string;
+      readonly timestamp: number;
+    }
   | {
       /** Re-runs from an earlier turn, discarding everything after it. */
       readonly type: 'rewindTo';
@@ -117,15 +153,39 @@ export type UiAction =
  */
 export function reducer(state: UiState, action: UiAction): UiState {
   switch (action.type) {
-    case 'selectView':
-      // Recorded, not just applied — this is what silences the auto-chooser.
-      return { ...state, activeView: action.view, userSelectedView: action.view };
-
-    case 'newChat':
+    case 'newChat': {
       // Clears the transcript and moves the resume cutoff forward. Tasks stay,
       // because those runs really happened — but the next message must not
       // quietly continue the conversation the user just asked to leave.
-      return { ...state, entries: [], chatStartedAt: action.timestamp };
+      //
+      // `resumedSessionId` is dropped for the same reason: a new chat that
+      // still resumed the reopened session would be new only on screen.
+      const { resumedSessionId: _left, restoreFailed: _cleared, ...rest } = state;
+      return {
+        ...rest,
+        entries: [],
+        chatStartedAt: action.timestamp,
+        historyOpen: false,
+      };
+    }
+
+    case 'setHistoryOpen':
+      return { ...state, historyOpen: action.open };
+
+    case 'localNote':
+      return {
+        ...state,
+        entries: appendCapped(state.entries, {
+          id: `note-${String(action.timestamp)}`,
+          taskId: '',
+          kind: 'text',
+          text: action.text,
+          timestamp: action.timestamp,
+          // Attributed to Claude so it renders as markdown and is not offered
+          // for rewind — it is not a turn the user can re-ask.
+          role: 'assistant',
+        }),
+      };
 
     case 'rewindTo': {
       const at = state.entries.findIndex((entry) => entry.id === action.entryId);
@@ -174,12 +234,33 @@ function applyHostMessage(state: UiState, message: HostToWebviewMessage): UiStat
       return {
         ...state,
         capabilities: message.capabilities,
-        activeView: message.activeView,
         tasks: message.tasks,
       };
 
-    case 'host/viewChanged':
-      return { ...state, activeView: message.view };
+    case 'host/chatList':
+      return { ...state, chats: message.chats };
+
+    case 'host/chatOpened': {
+      // The restored transcript replaces whatever was on screen: this is a
+      // different conversation, not a continuation of the current one.
+      const entries = message.messages.map((chatMessage, index) => ({
+        id: `restored-${message.sessionId}-${String(index)}`,
+        taskId: '',
+        kind: 'text' as const,
+        text: chatMessage.text,
+        timestamp: chatMessage.timestamp,
+        role: chatMessage.role,
+      }));
+      return {
+        ...state,
+        entries,
+        resumedSessionId: message.sessionId,
+        restoreFailed: !message.restored,
+        historyOpen: false,
+        // Everything already on screen belonged to the chat being left.
+        review: [],
+      };
+    }
 
     case 'host/tasksChanged':
       return { ...state, tasks: message.tasks };
@@ -200,7 +281,7 @@ function applyHostMessage(state: UiState, message: HostToWebviewMessage): UiStat
       return { ...state, notice: { severity: 'error', message: message.errorMessage } };
 
     case 'host/fileResults':
-      return { ...state, fileResults: message.files };
+      return { ...state, fileResults: message.suggestions };
 
     case 'host/permissionRequested':
       return { ...state, permission: message.prompt };

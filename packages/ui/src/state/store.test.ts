@@ -276,23 +276,68 @@ describe('review state', () => {
   });
 });
 
-describe('progressive disclosure state', () => {
-  it('records the user choice, not just the active view', () => {
-    const state = reducer(initialState, { type: 'selectView', view: 'settings' });
+describe('chat history', () => {
+  const summary = (sessionId: string, title: string) =>
+    ({ sessionId, title, updatedAt: 10, origin: 'studio' }) as const;
 
-    expect(state.activeView).toBe('settings');
-    expect(state.userSelectedView).toBe('settings');
+  it('replaces the transcript when a past chat is reopened', () => {
+    const state = applyAll([
+      { type: 'host/chatList', chats: [summary('s1', 'Earlier')] },
+      {
+        type: 'host/chatOpened',
+        sessionId: 's1',
+        restored: true,
+        messages: [
+          { role: 'user', text: 'What broke?', timestamp: 1 },
+          { role: 'assistant', text: 'The parser.', timestamp: 2 },
+        ],
+      },
+    ]);
+
+    expect(state.entries.map((entry) => entry.text)).toEqual(['What broke?', 'The parser.']);
+    expect(state.resumedSessionId).toBe('s1');
+    expect(state.historyOpen).toBe(false);
   });
 
-  it('leaves the choice unset until the user makes one', () => {
-    expect(initialState.userSelectedView).toBeUndefined();
+  /**
+   * Both speakers land with an empty `taskId`, so without the role the whole
+   * reopened conversation would be attributed to the user.
+   */
+  it('keeps who said what on a restored transcript', () => {
+    const state = applyAll([
+      {
+        type: 'host/chatOpened',
+        sessionId: 's1',
+        restored: true,
+        messages: [
+          { role: 'user', text: 'Ask', timestamp: 1 },
+          { role: 'assistant', text: 'Answer', timestamp: 2 },
+        ],
+      },
+    ]);
+
+    expect(state.entries.map((entry) => entry.role)).toEqual(['user', 'assistant']);
   });
 
-  it('does not treat a host-driven view change as a user choice', () => {
-    const state = applyAll([{ type: 'host/viewChanged', view: 'tasks' }]);
+  it('marks a chat whose transcript could not be read', () => {
+    const state = applyAll([
+      { type: 'host/chatOpened', sessionId: 's1', restored: false, messages: [] },
+    ]);
 
-    expect(state.activeView).toBe('tasks');
-    expect(state.userSelectedView).toBeUndefined();
+    expect(state.restoreFailed).toBe(true);
+    // The session is still good: the next prompt must continue it.
+    expect(state.resumedSessionId).toBe('s1');
+  });
+
+  it('stops resuming the reopened session once a new chat starts', () => {
+    const state = applyAll([
+      { type: 'host/chatOpened', sessionId: 's1', restored: true, messages: [] },
+    ]);
+    const fresh = reducer(state, { type: 'newChat', timestamp: 99 });
+
+    expect(fresh.resumedSessionId).toBeUndefined();
+    expect(fresh.restoreFailed).toBeUndefined();
+    expect(fresh.entries).toEqual([]);
   });
 });
 
@@ -332,13 +377,14 @@ describe('composer data from the host', () => {
     expect(initialState.engine.models).toEqual([]);
   });
 
-  it('takes file results wholesale, so a stale query cannot linger', () => {
+  it('takes suggestions wholesale, so a stale query cannot linger', () => {
+    const suggestion = (value: string) => ({ value, label: value, kind: 'file' }) as const;
     const state = applyAll([
-      { type: 'host/fileResults', files: ['src/a.ts', 'src/b.ts'] },
-      { type: 'host/fileResults', files: ['src/c.ts'] },
+      { type: 'host/fileResults', suggestions: [suggestion('src/a.ts'), suggestion('src/b.ts')] },
+      { type: 'host/fileResults', suggestions: [suggestion('src/c.ts')] },
     ]);
 
-    expect(state.fileResults).toEqual(['src/c.ts']);
+    expect(state.fileResults.map((entry) => entry.value)).toEqual(['src/c.ts']);
   });
 
   it('records the engine settings the composer needs', () => {
@@ -346,7 +392,10 @@ describe('composer data from the host', () => {
       {
         type: 'host/engineSettings',
         model: 'sonnet',
-        models: ['opus', 'sonnet'],
+        models: [
+          { id: 'opus', label: 'Opus', detail: 'Deepest reasoning' },
+          { id: 'sonnet', label: 'Sonnet', detail: 'Balanced' },
+        ],
         permissionMode: 'manual',
         permissionModes: ['plan', 'manual'],
         commands: [{ name: 'review', description: 'Critique the code', source: 'studio' }],

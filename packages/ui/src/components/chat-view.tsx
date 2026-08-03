@@ -1,16 +1,25 @@
-import { COMMAND_SOURCE_LABELS, type PermissionPromptPayload } from '@claude-studio/shared';
+import {
+  COMMAND_SOURCE_LABELS,
+  isNativeCommand,
+  type ContextSuggestion,
+  type ModelOption,
+  type NativeCommandName,
+  type PermissionPromptPayload,
+  type ReviewFilePayload,
+} from '@claude-studio/shared';
 import type { JSX } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
 import type { ComposerCommand, TimelineEntry } from '../state/store.js';
+import { ReviewCard } from './review-card.js';
 import { filterCommands } from '../state/command-filter.js';
 import { applyTrigger, triggerAt } from '../state/composer-trigger.js';
 import { modelChoices, permissionChoices } from '../state/labels.js';
 import { ComposerMenu, type MenuItem } from './composer-menu.js';
+import { PillSelect, type PillHandle } from './pill-select.js';
 import { LiveStatus } from './live-status.js';
 import { Markdown } from './markdown.js';
 import { PermissionPrompt } from './permission-prompt.js';
-import { PillSelect } from './pill-select.js';
 import { ThinkingBlock } from './thinking-block.js';
 
 interface ChatViewProps {
@@ -19,23 +28,48 @@ interface ChatViewProps {
   readonly engineAvailable: boolean;
   readonly onSubmit: (prompt: string) => void;
   readonly onCancel: () => void;
-  readonly onNewChat: () => void;
   /** When the active run began, for the elapsed counter. */
   readonly busySince: number;
   /** Re-runs from an earlier turn with edited text, discarding what followed. */
   readonly onRewind: (entryId: string, prompt: string) => void;
-  readonly fileResults: readonly string[];
+  readonly fileResults: readonly ContextSuggestion[];
   readonly onSearchFiles: (query: string) => void;
   /** A write the CLI is blocked on. Rendered above the composer, never queued. */
   readonly permission?: PermissionPromptPayload;
   readonly engine: {
     readonly model: string;
-    readonly models: readonly string[];
+    readonly models: readonly ModelOption[];
     readonly permissionMode: string;
     readonly permissionModes: readonly string[];
     readonly commands: readonly ComposerCommand[];
   };
   readonly onEngineSetting: (setting: 'model' | 'permissionMode', value: string) => void;
+  /** Writes waiting on a decision, shown in the transcript where they happened. */
+  readonly review: readonly ReviewFilePayload[];
+  /** A reopened chat whose transcript could not be read. */
+  readonly restoreFailed: boolean;
+  readonly onOpenHistory: () => void;
+  /**
+   * A slash command Studio answers itself.
+   *
+   * `permissions` and `model` never arrive here: they open this composer's own
+   * pickers, and routing them through the app only to come back would be a
+   * longer path to the same two controls.
+   */
+  readonly onNativeCommand: (name: Exclude<NativeCommandName, 'permissions' | 'model'>) => void;
+}
+
+/** Who said it. Restored turns carry it; live ones are known by their run. */
+function speaker(entry: TimelineEntry): 'You' | 'Claude' {
+  if (entry.role !== undefined) {
+    return entry.role === 'user' ? 'You' : 'Claude';
+  }
+  return entry.taskId === '' ? 'You' : 'Claude';
+}
+
+/** True for a turn the user typed, which is the only kind that can be rewound. */
+function isOwnTurn(entry: TimelineEntry): boolean {
+  return speaker(entry) === 'You';
 }
 
 /**
@@ -55,13 +89,12 @@ function speakerFor(
   if (!labelled) {
     return null;
   }
-  const who = entry.taskId === '' ? 'You' : 'Claude';
+  const who = speaker(entry);
   const previous = entries
     .slice(0, index)
     .reverse()
     .find((candidate) => candidate.kind === 'text' || candidate.kind === 'thinking');
-  const previousWho =
-    previous === undefined ? undefined : previous.taskId === '' ? 'You' : 'Claude';
+  const previousWho = previous === undefined ? undefined : speaker(previous);
 
   return previousWho === who ? null : <span className="entry__who">{who}</span>;
 }
@@ -72,7 +105,6 @@ export function ChatView({
   engineAvailable,
   onSubmit,
   onCancel,
-  onNewChat,
   busySince,
   onRewind,
   fileResults,
@@ -80,6 +112,9 @@ export function ChatView({
   permission,
   engine,
   onEngineSetting,
+  review,
+  restoreFailed,
+  onNativeCommand,
 }: ChatViewProps): JSX.Element {
   const [draft, setDraft] = useState('');
   const [caret, setCaret] = useState(0);
@@ -88,6 +123,10 @@ export function ChatView({
   /** The turn currently being edited in place, if any. */
   const [editing, setEditing] = useState<{ id: string; text: string } | undefined>(undefined);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  // `/permissions` and `/model` open the pickers that already exist rather than
+  // duplicating them as menus of their own.
+  const permissionPillRef = useRef<PillHandle>(null);
+  const modelPillRef = useRef<PillHandle>(null);
 
   const trigger = dismissed ? triggerAt('', 0) : triggerAt(draft, caret);
   const items: readonly MenuItem[] =
@@ -99,7 +138,14 @@ export function ChatView({
           ...(command.argumentHint === undefined ? {} : { hint: command.argumentHint }),
         }))
       : trigger.kind === 'file'
-        ? fileResults.slice(0, 12).map((path) => ({ value: path }))
+        ? // Already ranked and capped by the host, which is the only side that
+          // knows which editors are open and what the language servers hold.
+          fileResults.map((suggestion) => ({
+            value: suggestion.value,
+            label: suggestion.label,
+            kind: suggestion.kind,
+            ...(suggestion.detail === undefined ? {} : { detail: suggestion.detail }),
+          }))
         : [];
 
   // Ask the host for matches as the query changes. The host ranks; the webview
@@ -149,9 +195,51 @@ export function ChatView({
     }
   }, [entries]);
 
+  /**
+   * Runs a slash command Studio owns, and says whether it did.
+   *
+   * Only an exact, argument-free `/name` counts. `/model opus` is left alone
+   * and forwarded, because the CLI understands that form and swallowing it here
+   * would silently change what the user asked for.
+   */
+  const runNative = (prompt: string): boolean => {
+    if (!prompt.startsWith('/')) {
+      return false;
+    }
+    const name = prompt.slice(1);
+    if (!isNativeCommand(name)) {
+      return false;
+    }
+    if (name === 'permissions') {
+      // No picker on this backend means Studio does not own the command here.
+      // Claiming it anyway would swallow the prompt and do nothing visible.
+      if (permissionPillRef.current === null) {
+        return false;
+      }
+      permissionPillRef.current.open();
+      return true;
+    }
+    if (name === 'model') {
+      modelPillRef.current?.open();
+      return true;
+    }
+    onNativeCommand(name);
+    return true;
+  };
+
   const submit = (): void => {
     const prompt = draft.trim();
-    if (prompt === '' || !engineAvailable) {
+    if (prompt === '') {
+      return;
+    }
+    // Checked before the engine gate: `/clear` and `/resume` are Studio's own,
+    // and refusing them because the CLI is missing would strand the user in a
+    // chat they cannot leave.
+    if (runNative(prompt)) {
+      setDraft('');
+      return;
+    }
+    if (!engineAvailable) {
       return;
     }
     onSubmit(prompt);
@@ -194,15 +282,14 @@ export function ChatView({
 
   return (
     <div className="panel">
-      {entries.length === 0 ? null : (
-        <div className="chat-bar">
-          <button type="button" className="chat-bar__new" onClick={onNewChat}>
-            + New chat
-          </button>
-        </div>
-      )}
       <div className="scroll" ref={scrollRef} onScroll={onScroll} aria-live="polite">
-        {entries.length === 0 ? (
+        {restoreFailed ? (
+          <p className="notice notice--warning" role="status">
+            This conversation was reopened, but Claude Code&apos;s record of it could not be read.
+            The session itself is intact — your next message continues it.
+          </p>
+        ) : null}
+        {entries.length === 0 && !restoreFailed ? (
           <p className="empty">
             Ask about this workspace, or run a Claude command from the palette.
             <br />
@@ -213,7 +300,13 @@ export function ChatView({
             <div
               key={entry.id}
               onClick={
-                entry.kind === 'text' && entry.taskId === '' && editing === undefined
+                // A restored turn has no run to rewind to: re-sending it would
+                // start a new conversation rather than replay this one.
+                entry.kind === 'text' &&
+                isOwnTurn(entry) &&
+                entry.taskId === '' &&
+                entry.role === undefined &&
+                editing === undefined
                   ? () => {
                       setEditing({ id: entry.id, text: entry.text });
                     }
@@ -222,14 +315,14 @@ export function ChatView({
               className={[
                 'entry',
                 `entry--${entry.kind}`,
-                entry.taskId === '' ? 'entry--local' : '',
+                isOwnTurn(entry) ? 'entry--local' : '',
                 entry.isError === true ? 'entry--error' : '',
               ]
                 .filter(Boolean)
                 .join(' ')}
             >
               {speakerFor(entry, index, entries)}
-              {entry.kind === 'text' && entry.taskId === '' && editing?.id === entry.id ? (
+              {entry.kind === 'text' && isOwnTurn(entry) && editing?.id === entry.id ? (
                 <RewindEditor
                   value={editing.text}
                   onChange={(text) => {
@@ -250,7 +343,7 @@ export function ChatView({
                 // Live while it is the newest thing on screen and a run is
                 // still going: that is exactly when it is worth watching.
                 <ThinkingBlock text={entry.text} live={busy && entry === entries.at(-1)} />
-              ) : entry.kind === 'text' && entry.taskId !== '' ? (
+              ) : entry.kind === 'text' && !isOwnTurn(entry) ? (
                 // Only Claude's own prose is markdown. The user's prompt is
                 // shown exactly as they typed it, and a tool badge is a label.
                 <Markdown text={entry.text} />
@@ -260,6 +353,9 @@ export function ChatView({
             </div>
           ))
         )}
+        {/* Proposed writes sit under the turn that produced them, which is why
+            the Review tab went away: the diff and its explanation are one thing. */}
+        <ReviewCard files={review} />
         {/* Above the live status, because it is the thing that stopped it. */}
         {permission === undefined ? null : <PermissionPrompt prompt={permission} />}
         {busy && permission === undefined ? (
@@ -294,22 +390,31 @@ export function ChatView({
           aria-label="Prompt"
         />
         <div className="composer__row">
+          {/* Hidden, not disabled, when the backend has no permission modes:
+              a greyed-out control still claims the setting exists here. */}
+          {engine.permissionModes.length === 0 ? null : (
+            <PillSelect
+              handleRef={permissionPillRef}
+              label="Permission mode"
+              value={engine.permissionMode}
+              options={permissionChoices(engine.permissionModes)}
+              onChange={(value) => {
+                onEngineSetting('permissionMode', value);
+              }}
+              filled
+            />
+          )}
           <PillSelect
-            label="Permission mode"
-            value={engine.permissionMode}
-            options={permissionChoices(engine.permissionModes)}
-            onChange={(value) => {
-              onEngineSetting('permissionMode', value);
-            }}
-            filled
-          />
-          <PillSelect
+            handleRef={modelPillRef}
             label="Model"
             value={engine.model}
             options={modelChoices(engine.models)}
             onChange={(value) => {
               onEngineSetting('model', value);
             }}
+            // Takes the fill when it is the only picker left, so the composer
+            // does not read as though its primary control went missing.
+            filled={engine.permissionModes.length === 0}
           />
           <span className="composer__hint" />
 

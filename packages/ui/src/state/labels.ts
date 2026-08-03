@@ -12,6 +12,8 @@
  * release that adds a mode should show the new mode, not hide it.
  */
 
+import { type ModelOption } from '@claude-studio/shared';
+
 export interface Choice {
   readonly value: string;
   readonly label: string;
@@ -33,13 +35,6 @@ const PERMISSION_LABELS: Readonly<Record<string, Omit<Choice, 'value'>>> = {
   },
 };
 
-const MODEL_LABELS: Readonly<Record<string, Omit<Choice, 'value'>>> = {
-  '': { label: 'Auto', detail: 'Whatever the CLI is configured for' },
-  opus: { label: 'Opus', detail: 'Deepest reasoning' },
-  sonnet: { label: 'Sonnet', detail: 'Balanced' },
-  haiku: { label: 'Haiku', detail: 'Fastest' },
-};
-
 function choose(table: Readonly<Record<string, Omit<Choice, 'value'>>>, value: string): Choice {
   const known = table[value];
   return known === undefined ? { value, label: value } : { value, ...known };
@@ -49,14 +44,21 @@ export function permissionChoice(value: string): Choice {
   return choose(PERMISSION_LABELS, value);
 }
 
-export function modelChoice(value: string): Choice {
-  return choose(MODEL_LABELS, value);
-}
-
 export function permissionChoices(values: readonly string[]): readonly Choice[] {
   return values.map(permissionChoice);
 }
 
-export function modelChoices(values: readonly string[]): readonly Choice[] {
-  return values.map(modelChoice);
+/**
+ * Models keep their names rather than being looked up here.
+ *
+ * Which models exist depends on the backend the host is running, and the
+ * webview cannot see that. A table here would have had to guess, and would
+ * label an unknown id — a gateway's own model name — with nothing.
+ */
+export function modelChoices(options: readonly ModelOption[]): readonly Choice[] {
+  return options.map((option) => ({
+    value: option.id,
+    label: option.label,
+    detail: option.detail,
+  }));
 }

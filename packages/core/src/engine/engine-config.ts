@@ -72,6 +72,98 @@ export const DEFAULT_MODE_POLICIES: Readonly<Record<EngineMode, EngineModePolicy
   },
 };
 
+/** Which engine drives a run. */
+export const ENGINE_BACKENDS = ['cli', 'api'] as const;
+export type EngineBackend = (typeof ENGINE_BACKENDS)[number];
+
+export function isEngineBackend(value: unknown): value is EngineBackend {
+  return typeof value === 'string' && (ENGINE_BACKENDS as readonly string[]).includes(value);
+}
+
+/**
+ * Settings for talking to the Messages API directly.
+ *
+ * Separate from `EngineConfig` because almost nothing carries over: the API has
+ * no executable, no permission mode, no MCP config. Sharing one shape would
+ * mean half its fields were meaningless whichever backend was selected.
+ */
+export interface ApiEngineConfig {
+  /**
+   * Where requests go. Empty means the SDK's default (`api.anthropic.com`).
+   *
+   * Configurable because the SDK is: enterprise relays, self-hosted gateways
+   * and test doubles all sit behind a different host and are otherwise
+   * identical. Claude Studio does not alter the request beyond this.
+   */
+  readonly baseUrl: string;
+  /**
+   * The key, when it is not supplied through the environment.
+   *
+   * `ANTHROPIC_API_KEY` wins. A key stored in settings ends up in a JSON file
+   * that Settings Sync copies between machines and that a workspace-level
+   * `.vscode/settings.json` can commit, so the environment is the safer of the
+   * two and the code prefers it.
+   */
+  readonly apiKey: string;
+  /**
+   * A bearer token, for hosts that authenticate that way rather than with a key.
+   *
+   * Sent as `Authorization: Bearer` instead of `x-api-key`, and **never
+   * alongside a key** — the SDK would send both headers and the API rejects
+   * that outright. `resolveAuth` is what enforces the either/or.
+   */
+  readonly authToken: string;
+  /** Full model id — `claude-opus-5`, not the CLI's `opus` alias. */
+  readonly model: string;
+  /** Ceiling on a single response, covering thinking and text together. */
+  readonly maxTokens: number;
+  /** How hard the model works: `low` … `max`. Empty leaves the API default. */
+  readonly effort: string;
+}
+
+/**
+ * Which credential a request carries.
+ *
+ * A key and a bearer token are mutually exclusive: the SDK sends a header for
+ * each field it is given, and a request carrying both is rejected. Deciding it
+ * once, here, is what stops that combination ever being constructed — the
+ * alternative is every call site remembering the rule.
+ */
+export type ResolvedAuth =
+  | { readonly kind: 'apiKey'; readonly value: string }
+  | { readonly kind: 'authToken'; readonly value: string }
+  | { readonly kind: 'none' };
+
+/**
+ * Picks the credential to send.
+ *
+ * The key wins when both are present, matching the SDKs' own precedence —
+ * a caller who set both gets the behaviour they would have got anywhere else,
+ * rather than a rejected request.
+ */
+export function resolveAuth(config: ApiEngineConfig): ResolvedAuth {
+  if (config.apiKey !== '') {
+    return { kind: 'apiKey', value: config.apiKey };
+  }
+  if (config.authToken !== '') {
+    return { kind: 'authToken', value: config.authToken };
+  }
+  // The SDK still resolves its own sources from the environment. "None here"
+  // is not "unauthenticated".
+  return { kind: 'none' };
+}
+
+export const DEFAULT_API_ENGINE_CONFIG: ApiEngineConfig = {
+  baseUrl: '',
+  apiKey: '',
+  authToken: '',
+  model: 'claude-opus-5',
+  // Large because thinking is on by default on Opus 5 and shares this ceiling
+  // with the response text — a budget sized for the answer alone truncates.
+  maxTokens: 32000,
+  effort: '',
+};
+
 export interface EngineConfig {
   /** Path or name of the CLI binary. */
   readonly executable: string;

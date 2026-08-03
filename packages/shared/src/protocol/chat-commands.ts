@@ -38,6 +38,49 @@ export function findChatCommand(name: string | undefined): ChatCommandDefinition
 }
 
 /**
+ * Commands Studio answers itself, because the CLI will not.
+ *
+ * These are all TUI-only in Claude Code: asked for through `claude -p` they
+ * answer "isn't available in this environment" (measured against 2.1.220 in
+ * `scripts/probes/v5-builtin-commands.mjs`). Forwarding them would put a
+ * guaranteed error in the transcript, so they never reach the CLI — the
+ * composer intercepts the name and performs the action here.
+ *
+ * They are not a reimplementation of the CLI's versions. `/clear` starts a new
+ * chat in this panel; it does not reach into a session the CLI is running
+ * elsewhere. The overlap is in what the user wants, not in what runs.
+ */
+export const NATIVE_COMMANDS = [
+  'clear',
+  'resume',
+  'help',
+  'permissions',
+  'model',
+  'memory',
+] as const;
+
+export type NativeCommandName = (typeof NATIVE_COMMANDS)[number];
+
+/**
+ * What each one does, in the words the composer menu shows.
+ *
+ * Kept beside the names rather than in the extension so the webview — which
+ * must not import the host — can describe a command it is about to run.
+ */
+export const NATIVE_COMMAND_DESCRIPTIONS: Readonly<Record<NativeCommandName, string>> = {
+  clear: 'Start a new chat',
+  resume: 'Reopen a past conversation',
+  help: 'List every command available here',
+  permissions: 'Choose what Claude may do without asking',
+  model: 'Choose which model answers',
+  memory: "Edit this workspace's CLAUDE.md",
+};
+
+export function isNativeCommand(name: string): name is NativeCommandName {
+  return (NATIVE_COMMANDS as readonly string[]).includes(name);
+}
+
+/**
  * Where a command in the composer menu came from.
  *
  * Protocol vocabulary rather than an extension detail: the webview groups by it,

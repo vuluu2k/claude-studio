@@ -28,7 +28,9 @@ describe('isWebviewToHostMessage', () => {
   it('accepts every type the union declares', () => {
     const types: readonly WebviewToHostMessage['type'][] = [
       'webview/ready',
-      'webview/selectView',
+      'webview/listChats',
+      'webview/openChat',
+      'webview/newChat',
       'webview/submitPrompt',
       'webview/cancelTask',
       'webview/retryTask',

@@ -141,13 +141,18 @@
         "category": "Claude"
       },
       {
-        "command": "claudeStudio.showView",
-        "title": "Show View",
+        "command": "claudeStudio.openSettings",
+        "title": "Open Settings",
         "category": "Claude"
       },
       {
-        "command": "claudeStudio.openSettings",
-        "title": "Open Settings",
+        "command": "claudeStudio.openMemory",
+        "title": "Edit Workspace Memory",
+        "category": "Claude"
+      },
+      {
+        "command": "claudeStudio.newChatPanel",
+        "title": "New Chat in Editor",
         "category": "Claude"
       },
       {
@@ -188,10 +193,6 @@
     ],
     "menus": {
       "commandPalette": [
-        {
-          "command": "claudeStudio.showView",
-          "when": "false"
-        },
         {
           "command": "claudeStudio.acceptInlineEdit",
           "when": "false"
@@ -246,6 +247,58 @@
     "configuration": {
       "title": "Claude Studio",
       "properties": {
+        "claudeStudio.engine.backend": {
+          "type": "string",
+          "enum": [
+            "cli",
+            "api"
+          ],
+          "enumDescriptions": [
+            "Run through the Claude Code CLI. Uses your existing Claude Code login, and brings its tools, sessions, MCP servers and slash commands with it.",
+            "Call the Anthropic Messages API directly with your own API key. Faster to first token and billed per token, but it can only answer — file tools, sessions across reloads, MCP servers and slash commands all come from the CLI and are not implemented here yet."
+          ],
+          "default": "cli",
+          "markdownDescription": "Which engine drives runs."
+        },
+        "claudeStudio.api.baseUrl": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Base URL for the Messages API. Empty uses `https://api.anthropic.com`. Set this to route through a relay or gateway."
+        },
+        "claudeStudio.api.key": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Anthropic API key, used when `#claudeStudio.engine.backend#` is `api`.\n\n**`ANTHROPIC_API_KEY` in the environment takes precedence and is the safer choice** — a key stored here lives in `settings.json`, which Settings Sync copies between machines and which is easy to commit when set at workspace level."
+        },
+        "claudeStudio.api.authToken": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Bearer token, for hosts that authenticate that way instead of with an API key. Sent as `Authorization: Bearer`.\n\n**`ANTHROPIC_AUTH_TOKEN` in the environment takes precedence**, and a token here is stored the same way as `#claudeStudio.api.key#` — with the same caveats.\n\nA key and a token are mutually exclusive: if both are set the key is used, because a request carrying both is rejected."
+        },
+        "claudeStudio.api.model": {
+          "type": "string",
+          "default": "claude-opus-5",
+          "markdownDescription": "Full model id for the API backend — `claude-opus-5`, `claude-sonnet-5`, `claude-haiku-4-5`. The CLI's short aliases (`opus`) are not model ids and will 404."
+        },
+        "claudeStudio.api.maxTokens": {
+          "type": "number",
+          "default": 32000,
+          "minimum": 1024,
+          "markdownDescription": "Ceiling on one response. On Claude Opus 5 thinking is on by default and shares this budget with the response text, so a value sized for the answer alone will truncate."
+        },
+        "claudeStudio.api.effort": {
+          "type": "string",
+          "enum": [
+            "",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "default": "",
+          "markdownDescription": "How hard the model works. Empty leaves the API default (`high`)."
+        },
         "claudeStudio.engine.executable": {
           "type": "string",
           "default": "claude",
