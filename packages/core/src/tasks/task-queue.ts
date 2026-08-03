@@ -17,6 +17,7 @@ import {
   type IDisposable,
   type ILogger,
   type IdGenerator,
+  type PromptAttachment,
   StudioError,
   type RunOutcome,
   type TaskKind,
@@ -34,6 +35,8 @@ export interface TaskDefinition {
   readonly systemPromptAppend?: string;
   /** Resume an existing Claude Code session rather than starting fresh. */
   readonly resumeSessionId?: string;
+  /** Images the user attached to the prompt this task carries. */
+  readonly attachments?: readonly PromptAttachment[];
 }
 
 export interface TaskExecutionContext {

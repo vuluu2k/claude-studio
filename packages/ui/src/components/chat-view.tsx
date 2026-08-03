@@ -1,17 +1,29 @@
 import {
+  ATTACHMENT_MEDIA_TYPES,
   COMMAND_SOURCE_LABELS,
   isNativeCommand,
   type ContextSuggestion,
   type ModelOption,
   type NativeCommandName,
   type PermissionPromptPayload,
+  type PromptAttachment,
   type ReviewFilePayload,
 } from '@claude-studio/shared';
 import type { JSX } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { ComposerCommand, TimelineEntry } from '../state/store.js';
-import { ReviewCard } from './review-card.js';
+import { imageFilesFrom, readImage } from '../bridge/read-image.js';
+import {
+  admitAttachments,
+  describeRejection,
+  parseMentions,
+  removeMention,
+  type Mention,
+} from '../state/attachments.js';
+import { appendMentions, mentionsForDrop } from '../state/dropped-files.js';
+import { ComposerChips } from './composer-chips.js';
+import { ReviewBar } from './review-bar.js';
 import { filterCommands } from '../state/command-filter.js';
 import { applyTrigger, triggerAt } from '../state/composer-trigger.js';
 import { modelChoices, permissionChoices } from '../state/labels.js';
@@ -26,7 +38,7 @@ interface ChatViewProps {
   readonly entries: readonly TimelineEntry[];
   readonly busy: boolean;
   readonly engineAvailable: boolean;
-  readonly onSubmit: (prompt: string) => void;
+  readonly onSubmit: (prompt: string, attachments: readonly PromptAttachment[]) => void;
   readonly onCancel: () => void;
   /** When the active run began, for the elapsed counter. */
   readonly busySince: number;
@@ -44,10 +56,12 @@ interface ChatViewProps {
     readonly commands: readonly ComposerCommand[];
   };
   readonly onEngineSetting: (setting: 'model' | 'permissionMode', value: string) => void;
-  /** Writes waiting on a decision, shown in the transcript where they happened. */
+  /** Writes waiting on a decision, summarised in a bar pinned above the composer. */
   readonly review: readonly ReviewFilePayload[];
   /** A reopened chat whose transcript could not be read. */
   readonly restoreFailed: boolean;
+  /** Absolute workspace path, for relativising a file dropped from the Explorer. */
+  readonly workspaceRoot?: string;
   readonly onOpenHistory: () => void;
   /**
    * A slash command Studio answers itself.
@@ -114,12 +128,25 @@ export function ChatView({
   onEngineSetting,
   review,
   restoreFailed,
+  workspaceRoot,
   onNativeCommand,
 }: ChatViewProps): JSX.Element {
   const [draft, setDraft] = useState('');
   const [caret, setCaret] = useState(0);
   const [activeIndex, setActiveIndex] = useState(0);
   const [dismissed, setDismissed] = useState(false);
+  /** Images pasted, dropped or picked, held until the message is sent. */
+  const [attachments, setAttachments] = useState<readonly PromptAttachment[]>([]);
+  /** The same list, authoritative and synchronous — see `attachImages`. */
+  const attachmentsRef = useRef<readonly PromptAttachment[]>([]);
+  /** Why the last attachment did not attach. Cleared by the next attempt. */
+  const [attachError, setAttachError] = useState<string | undefined>(undefined);
+  /** Whether a drag is currently over the composer, for the drop affordance. */
+  const [dragging, setDragging] = useState(false);
+  const pickerRef = useRef<HTMLInputElement>(null);
+  // Monotonic rather than random: an id only has to tell two chips apart in
+  // one draft, and a counter is reproducible where `Math.random` is not.
+  const nextAttachmentId = useRef(0);
   /** The turn currently being edited in place, if any. */
   const [editing, setEditing] = useState<{ id: string; text: string } | undefined>(undefined);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -164,6 +191,94 @@ export function ChatView({
     setDraft(applyTrigger(draft, trigger, value));
     setDismissed(false);
     inputRef.current?.focus();
+  };
+
+  /**
+   * Reads image files and attaches the ones that are allowed to be attached.
+   *
+   * The ref, not the state, is what admission is decided against. Reading a
+   * file is asynchronous, so two quick pastes can both start before either has
+   * re-rendered; against the state variable each would see the same nineteen
+   * attachments and each would add one. The ref is updated the moment the
+   * decision is made, so the second paste sees the first. `setAttachments`
+   * exists to redraw, not to decide.
+   */
+  const attachImages = useCallback(async (files: readonly File[]): Promise<void> => {
+    if (files.length === 0) {
+      return;
+    }
+    const candidates = await Promise.all(
+      files.map(async (file) => readImage(file, `a${String((nextAttachmentId.current += 1))}`)),
+    );
+
+    const { accepted, rejected } = admitAttachments(attachmentsRef.current, candidates);
+    if (accepted.length > 0) {
+      attachmentsRef.current = [...attachmentsRef.current, ...accepted];
+      setAttachments(attachmentsRef.current);
+    }
+    // Only the first refusal is shown. A drop of thirty screenshots produces
+    // ten identical "too many images" lines, and a wall of them says less than
+    // one of them does.
+    setAttachError(rejected[0] === undefined ? undefined : describeRejection(rejected[0]));
+  }, []);
+
+  const failSoftAttach = (files: readonly File[]): void => {
+    void attachImages(files).catch((error: unknown) => {
+      setAttachError(error instanceof Error ? error.message : 'That image could not be read.');
+    });
+  };
+
+  const onPaste = (event: React.ClipboardEvent<HTMLTextAreaElement>): void => {
+    const images = imageFilesFrom(event.clipboardData);
+    if (images.length === 0) {
+      // Not an image: let the browser paste the text as it normally would.
+      return;
+    }
+    event.preventDefault();
+    failSoftAttach(images);
+  };
+
+  const onDrop = (event: React.DragEvent<HTMLDivElement>): void => {
+    event.preventDefault();
+    setDragging(false);
+
+    const images = imageFilesFrom(event.dataTransfer);
+    if (images.length > 0) {
+      failSoftAttach(images);
+    }
+
+    // A drag from the Explorer carries paths, not bytes. Those become mentions
+    // — the CLI reads a file better than we can paste one.
+    const paths = mentionsForDrop(
+      event.dataTransfer.getData('text/uri-list'),
+      workspaceRoot,
+      draft,
+    );
+    if (paths.length > 0) {
+      setDraft((current) => appendMentions(current, paths));
+      inputRef.current?.focus();
+    }
+
+    if (images.length === 0 && paths.length === 0 && event.dataTransfer.files.length > 0) {
+      // Bytes with no path and no image type. There is nothing truthful to do
+      // with it, and saying so beats appearing to accept it.
+      setAttachError(
+        'Only images can be attached directly. Drag a file from the Explorer to mention it instead.',
+      );
+    }
+  };
+
+  const mentions = parseMentions(draft);
+
+  const dropMention = (mention: Mention): void => {
+    setDraft((current) => removeMention(current, mention));
+    inputRef.current?.focus();
+  };
+
+  const dropAttachment = (id: string): void => {
+    attachmentsRef.current = attachmentsRef.current.filter((attachment) => attachment.id !== id);
+    setAttachments(attachmentsRef.current);
+    setAttachError(undefined);
   };
   const scrollRef = useRef<HTMLDivElement>(null);
   const pinnedToBottom = useRef(true);
@@ -242,8 +357,13 @@ export function ChatView({
     if (!engineAvailable) {
       return;
     }
-    onSubmit(prompt);
+    onSubmit(prompt, attachmentsRef.current);
     setDraft('');
+    // Attachments belong to the message that carried them. Leaving them behind
+    // would silently re-send the same screenshot with the next question.
+    attachmentsRef.current = [];
+    setAttachments([]);
+    setAttachError(undefined);
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>): void => {
@@ -353,9 +473,6 @@ export function ChatView({
             </div>
           ))
         )}
-        {/* Proposed writes sit under the turn that produced them, which is why
-            the Review tab went away: the diff and its explanation are one thing. */}
-        <ReviewCard files={review} />
         {/* Above the live status, because it is the thing that stopped it. */}
         {permission === undefined ? null : <PermissionPrompt prompt={permission} />}
         {busy && permission === undefined ? (
@@ -363,11 +480,33 @@ export function ChatView({
         ) : null}
       </div>
 
-      <div className="composer">
+      {/* Outside the scrolling transcript, so what is waiting on you cannot
+          scroll away from you. */}
+      <ReviewBar files={review} />
+
+      {/* The drop target is the whole composer, not the textarea: aiming at a
+          52px-tall box to drop a screenshot is a worse target than aiming at
+          the thing that looks like one control. */}
+      <div
+        className={`composer ${dragging ? 'is-dropping' : ''}`}
+        onDragOver={(event) => {
+          event.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={(event) => {
+          // Only when the pointer leaves the composer itself. Crossing into a
+          // child fires this too, and the highlight would flicker.
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+            setDragging(false);
+          }
+        }}
+        onDrop={onDrop}
+      >
         <ComposerMenu items={items} activeIndex={activeIndex} onPick={pick} />
         <textarea
           ref={inputRef}
           className="composer__input"
+          onPaste={onPaste}
           placeholder={
             engineAvailable
               ? 'Ask, / for commands, @ for files'
@@ -389,6 +528,20 @@ export function ChatView({
           onKeyDown={onKeyDown}
           aria-label="Prompt"
         />
+
+        <ComposerChips
+          mentions={mentions}
+          attachments={attachments}
+          onRemoveMention={dropMention}
+          onRemoveAttachment={dropAttachment}
+        />
+
+        {attachError === undefined ? null : (
+          <p className="composer__error" role="status">
+            {attachError}
+          </p>
+        )}
+
         <div className="composer__row">
           {/* Hidden, not disabled, when the backend has no permission modes:
               a greyed-out control still claims the setting exists here. */}
@@ -417,6 +570,42 @@ export function ChatView({
             filled={engine.permissionModes.length === 0}
           />
           <span className="composer__hint" />
+
+          {/* Paste and drop are the fast paths; this is the discoverable one.
+              A control nobody can find is a feature nobody has. */}
+          <input
+            ref={pickerRef}
+            type="file"
+            accept={ATTACHMENT_MEDIA_TYPES.join(',')}
+            multiple
+            hidden
+            onChange={(event) => {
+              failSoftAttach([...(event.target.files ?? [])]);
+              // Cleared so picking the same file twice in a row still fires a
+              // change event the second time.
+              event.target.value = '';
+            }}
+          />
+          <button
+            type="button"
+            className="composer__attach"
+            title="Attach an image"
+            aria-label="Attach an image"
+            onClick={() => {
+              pickerRef.current?.click();
+            }}
+          >
+            <svg viewBox="0 0 16 16" className="icon" aria-hidden="true" focusable="false">
+              <path
+                d="M10.5 5.5 6 10a1.75 1.75 0 0 0 2.5 2.5l5-5a3.25 3.25 0 0 0-4.6-4.6l-5 5a4.75 4.75 0 0 0 6.7 6.7l4-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.3"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
 
           <button
             type="button"

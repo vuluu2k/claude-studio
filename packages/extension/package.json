@@ -189,6 +189,16 @@
         "command": "claudeStudio.showProposedDiff",
         "title": "Show Proposed Diff",
         "category": "Claude"
+      },
+      {
+        "command": "claudeStudio.acceptHunkAtCursor",
+        "title": "Accept Change at Cursor",
+        "category": "Claude"
+      },
+      {
+        "command": "claudeStudio.rejectHunkAtCursor",
+        "title": "Reject Change at Cursor",
+        "category": "Claude"
       }
     ],
     "menus": {
@@ -242,6 +252,18 @@
         "key": "ctrl+k d",
         "mac": "cmd+k d",
         "when": "claudeStudio.inlineEditActive && editorTextFocus"
+      },
+      {
+        "command": "claudeStudio.acceptHunkAtCursor",
+        "key": "ctrl+alt+enter",
+        "mac": "cmd+alt+enter",
+        "when": "claudeStudio.inlineReviewActive && editorTextFocus"
+      },
+      {
+        "command": "claudeStudio.rejectHunkAtCursor",
+        "key": "ctrl+alt+backspace",
+        "mac": "cmd+alt+backspace",
+        "when": "claudeStudio.inlineReviewActive && editorTextFocus"
       }
     ],
     "configuration": {

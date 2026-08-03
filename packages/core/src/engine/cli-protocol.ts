@@ -125,19 +125,65 @@ export type CliStreamLine =
 /* stdin (`--input-format stream-json`)                                */
 /* ------------------------------------------------------------------ */
 
+export interface CliTextInputBlock {
+  readonly type: 'text';
+  readonly text: string;
+}
+
+/**
+ * An image, in the shape the CLI forwards to the model.
+ *
+ * Verified against CLI 2.1.220 on 2026-08-03 rather than assumed from the
+ * Messages API: a `--input-format stream-json` line carrying this block for a
+ * 1×1 red PNG came back described as "Red". The CLI does not document accepting
+ * anything but text on stdin, so this is a probe result, not a contract — if a
+ * release breaks it, the symptom will be the model saying it cannot see an
+ * image, and this comment is where to start.
+ */
+export interface CliImageInputBlock {
+  readonly type: 'image';
+  readonly source: {
+    readonly type: 'base64';
+    readonly media_type: string;
+    readonly data: string;
+  };
+}
+
+export type CliInputBlock = CliTextInputBlock | CliImageInputBlock;
+
 export interface CliUserInputLine {
   readonly type: 'user';
   readonly message: {
     readonly role: 'user';
-    readonly content: readonly { readonly type: 'text'; readonly text: string }[];
+    readonly content: readonly CliInputBlock[];
   };
 }
 
-export function createUserInputLine(text: string): CliUserInputLine {
-  return {
-    type: 'user',
-    message: { role: 'user', content: [{ type: 'text', text }] },
-  };
+export interface UserInputImage {
+  readonly mediaType: string;
+  /** Base64 payload with no `data:` prefix. */
+  readonly data: string;
+}
+
+/**
+ * Images first, then the text.
+ *
+ * The documented guidance is that images placed before the text they are asked
+ * about perform better. Text after images is also what a person does when they
+ * paste a screenshot and then says what they want done with it, so the wire
+ * order and the typing order agree.
+ */
+export function createUserInputLine(
+  text: string,
+  images: readonly UserInputImage[] = [],
+): CliUserInputLine {
+  const content: CliInputBlock[] = images.map((image) => ({
+    type: 'image',
+    source: { type: 'base64', media_type: image.mediaType, data: image.data },
+  }));
+  content.push({ type: 'text', text });
+
+  return { type: 'user', message: { role: 'user', content } };
 }
 
 /* ------------------------------------------------------------------ */

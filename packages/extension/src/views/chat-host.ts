@@ -81,10 +81,17 @@ export interface ChatHostDeps {
   readonly readChat: (sessionId: string) => Promise<readonly ChatMessagePayload[]>;
   /** Closes the current chat's index entry so the next run opens a fresh one. */
   readonly startNewChat: () => void;
-  /** Reveals a file beside the panel, scrolled to a zero-based line. */
-  readonly openAtLine: (path: string, line: number) => Promise<void>;
+  /**
+   * Reveals a file beside the panel, scrolled to a zero-based line.
+   *
+   * `focus` decides whether the caret goes with it. Defaulting to no keeps a
+   * blocked permission prompt in front of the user while they peek.
+   */
+  readonly openAtLine: (path: string, line: number, focus?: boolean) => Promise<void>;
   /** Brings this chat's surface to the front. */
   readonly reveal: () => void | Promise<void>;
+  /** Absolute path of the workspace, for relativising a dropped file's URI. */
+  readonly workspaceRoot?: string;
 }
 
 export class ChatHost implements IDisposable {
@@ -149,6 +156,9 @@ export class ChatHost implements IDisposable {
       type: 'host/init',
       capabilities: this.#deps.getCapabilities(),
       tasks: this.#deps.taskQueue.snapshots,
+      ...(this.#deps.workspaceRoot === undefined
+        ? {}
+        : { workspaceRoot: this.#deps.workspaceRoot }),
     });
     // Sent with init, not only on request. The composer's model and mode
     // dropdowns and its slash-command menu are all driven by this message, and
@@ -218,7 +228,7 @@ export class ChatHost implements IDisposable {
       }
 
       case 'webview/openReviewLine': {
-        await this.#deps.openAtLine(message.path, message.line);
+        await this.#deps.openAtLine(message.path, message.line, message.focus);
         return;
       }
 
@@ -264,6 +274,9 @@ export class ChatHost implements IDisposable {
           ...(message.resumeSessionId === undefined
             ? {}
             : { resumeSessionId: message.resumeSessionId }),
+          ...(message.attachments === undefined || message.attachments.length === 0
+            ? {}
+            : { attachments: message.attachments }),
         });
         // Claimed before the acknowledgement, so the first event this run emits
         // already has an owner to be routed to.

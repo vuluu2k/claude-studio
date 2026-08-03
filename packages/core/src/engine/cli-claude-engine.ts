@@ -327,7 +327,17 @@ class CliEngineRun implements EngineRun {
       },
     );
 
-    handle.write(`${JSON.stringify(createUserInputLine(request.prompt))}\n`);
+    handle.write(
+      `${JSON.stringify(
+        createUserInputLine(
+          request.prompt,
+          (request.attachments ?? []).map((attachment) => ({
+            mediaType: attachment.mediaType,
+            data: attachment.data,
+          })),
+        ),
+      )}\n`,
+    );
 
     // Closing stdin here would be simpler, and it is what this did until the
     // permission broker arrived — but stdin is the channel the CLI expects the

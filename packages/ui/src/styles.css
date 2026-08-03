@@ -425,6 +425,119 @@ body {
   border-color: var(--cs-border);
 }
 
+/* A drop target has to look like one before the drop, not after. The dashed
+   edge says "let go here" without moving anything, so the composer does not
+   jump under a pointer that is already committed to a position. */
+.composer.is-dropping {
+  border-style: dashed;
+  border-color: var(--vscode-focusBorder);
+  background: var(--vscode-list-dropBackground, var(--vscode-input-background));
+}
+
+/* ---------- composer chips ---------- */
+
+/* Where `@mentions` and attached images get their colour. A textarea renders
+   one colour for all its text, so the mention cannot be tinted where it is
+   typed; it is drawn again here instead, with the same glyph the `@` menu
+   used to offer it. */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cs-tight);
+  padding: 0 8px 6px;
+}
+
+.chip {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  max-width: 100%;
+  padding: 2px 4px 2px 6px;
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius);
+  background: var(--vscode-editor-background);
+  font-size: 0.85em;
+}
+
+.chip__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Sits inside the chip, so removing something is where the thing is rather
+   than in a separate list of removals somewhere else. */
+.chip__remove {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--cs-muted);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.chip__remove:hover {
+  background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.2));
+  color: var(--vscode-foreground);
+}
+
+.chip__remove:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+}
+
+/* The thumbnail is the label. A filename like "Screenshot 2026-08-03 at
+   14.22.31.png" identifies nothing; twenty pixels of the actual image does. */
+.chip__thumb {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  border-radius: 3px;
+  object-fit: cover;
+}
+
+.chip--image .chip__name {
+  max-width: 120px;
+  color: var(--cs-muted);
+}
+
+/* Refusals are the one place this UI must not be quiet: an image that failed
+   to attach looks exactly like one that attached, right up until the model
+   answers as though it never saw it. */
+.composer__error {
+  margin: 0;
+  padding: 0 8px 6px;
+  color: var(--vscode-errorForeground);
+  font-size: 0.85em;
+}
+
+.composer__attach {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  padding: 4px;
+  border: none;
+  border-radius: var(--cs-radius);
+  background: transparent;
+  color: var(--cs-muted);
+  cursor: pointer;
+  transition: color var(--cs-motion);
+}
+
+.composer__attach:hover {
+  background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.2));
+  color: var(--vscode-foreground);
+}
+
+.composer__attach:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+
 .composer__input {
   width: 100%;
   min-height: 52px;
@@ -463,6 +576,149 @@ body {
 
 @container (max-width: 300px) {
   .composer__hint {
+    display: none;
+  }
+}
+
+/* ---------- review bar ---------- */
+
+/* Sits between the transcript and the composer and belongs to neither: the
+   hairline above separates it from what Claude said, and sharing the composer's
+   horizontal margin makes the two read as one stack of controls rather than as
+   a banner that happened to land there. */
+.review-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 var(--cs-gap);
+  padding: 8px 2px 0;
+  border-top: 1px solid var(--cs-border);
+}
+
+.review-bar__row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+/* Takes the slack, so the two buttons sit hard against the right edge and stay
+   at the same x whatever the count says. */
+.review-bar__count {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.9em;
+  color: var(--cs-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A ghost against the filled Accept: same size, same position, less weight.
+   Discarding a run's work should be reachable without being inviting. */
+.review-bar__action {
+  padding: 4px 10px;
+  border: 1px solid var(--cs-border);
+  border-radius: var(--cs-radius);
+  background: transparent;
+  color: var(--vscode-foreground);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background var(--cs-motion),
+    border-color var(--cs-motion);
+}
+
+.review-bar__action:hover {
+  border-color: transparent;
+  background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.2));
+}
+
+.review-bar__action:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+
+.review-bar__files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cs-tight);
+}
+
+.review-chip {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  max-width: 100%;
+  padding: 2px 8px 2px 6px;
+  border: none;
+  border-radius: 999px;
+  background: var(--vscode-badge-background);
+  color: var(--vscode-badge-foreground);
+  font: inherit;
+  font-size: 0.85em;
+  cursor: pointer;
+  transition: opacity var(--cs-motion);
+}
+
+.review-chip:hover {
+  opacity: 0.8;
+}
+
+.review-chip:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
+
+.review-chip__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.review-chip__count {
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The state, in the one place the eye already is. Colour alone would fail a
+   monochrome theme, so the decided states change the label too — struck for
+   rejected, dimmed for accepted. */
+.review-chip__dot {
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.review-chip--pending .review-chip__dot {
+  background: var(--vscode-editorWarning-foreground);
+}
+
+.review-chip--accepted {
+  opacity: 0.6;
+}
+
+.review-chip--accepted .review-chip__dot {
+  background: var(--vscode-gitDecoration-addedResourceForeground, currentColor);
+}
+
+.review-chip--rejected {
+  opacity: 0.6;
+}
+
+.review-chip--rejected .review-chip__name {
+  text-decoration: line-through;
+}
+
+.review-chip--rejected .review-chip__dot {
+  background: var(--vscode-descriptionForeground);
+}
+
+/* Narrow sidebar: the buttons are the point, the file list is navigation that
+   the editor also offers. Same trade-off the composer hint makes. */
+@container (max-width: 300px) {
+  .review-bar__files {
     display: none;
   }
 }
@@ -632,9 +888,19 @@ body {
 /* Colours follow the editor's own semantic tokens, so a symbol looks the same
    in the menu as it does in the file beside it, on any theme. The fallbacks
    are for themes that do not define them rather than a second palette. */
-.sicon--file,
+/* Files and folders are the exception to the semantic-token rule above, and
+   deliberately so. `symbolIcon-fileForeground` and `symbolIcon-folderForeground`
+   resolve to the plain foreground in every stock theme — VS Code's own file
+   icon is monochrome — so following them made the two most common suggestions
+   in the menu the only two with no colour at all. The chart palette is a real
+   theme token, it carries hue, and it re-tints itself per theme, which is the
+   property that mattered about following tokens in the first place. */
+.sicon--file {
+  color: var(--vscode-charts-blue, #75beff);
+}
+
 .sicon--folder {
-  color: var(--vscode-symbolIcon-fileForeground, var(--cs-muted));
+  color: var(--vscode-charts-yellow, #ee9d28);
 }
 
 .sicon--class,

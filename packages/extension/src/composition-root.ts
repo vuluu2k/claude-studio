@@ -338,6 +338,9 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
     commandBus,
     broadcaster,
     logger: rootLogger,
+    ...(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath === undefined
+      ? {}
+      : { workspaceRoot: vscode.workspace.workspaceFolders[0].uri.fsPath }),
     reveal,
     decideReview: (decision, path) => {
       void composer.decide(decision, path);
@@ -374,7 +377,7 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
         await modeStatusBar.set(value);
       }
     },
-    openAtLine: async (path, line) => {
+    openAtLine: async (path, line, focus) => {
       // The path in a prompt is workspace-relative where it could be made so,
       // which is what the heading shows — resolved back against the folder
       // rather than guessed at.
@@ -386,13 +389,21 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
       try {
         const document = await vscode.workspace.openTextDocument(uri);
         const at = new vscode.Position(Math.max(0, Math.min(line, document.lineCount - 1)), 0);
-        await vscode.window.showTextDocument(document, {
+        const editor = await vscode.window.showTextDocument(document, {
           selection: new vscode.Range(at, at),
           // Beside, not on top: the point is to read the change next to the
           // question about it.
           viewColumn: vscode.ViewColumn.Active,
-          preserveFocus: true,
+          preserveFocus: focus !== true,
         });
+        // `selection` alone scrolls the line barely into view, which puts a
+        // change at the very bottom of the viewport with none of the code it
+        // replaced visible above it. Centring is what makes the jump land
+        // somewhere you can read rather than somewhere you have to scroll.
+        editor.revealRange(
+          new vscode.Range(at, at),
+          vscode.TextEditorRevealType.InCenterIfOutsideViewport,
+        );
       } catch (error) {
         rootLogger.info('could not open a reviewed file', {
           path,
@@ -468,6 +479,7 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
       composer,
       logger: rootLogger,
       workspaceRoot: vscode.workspace.workspaceFolders?.[0]?.uri.fsPath,
+      extensionUri: context.extensionUri,
     }),
     safeRegister('chat participant', rootLogger, () =>
       registerChatParticipant({

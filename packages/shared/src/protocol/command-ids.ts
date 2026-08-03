@@ -37,6 +37,11 @@ export const COMMAND_IDS = {
   showMcpServers: `${COMMAND_ID_PREFIX}.showMcpServers`,
   gitCommit: `${COMMAND_ID_PREFIX}.gitCommit`,
   showProposedDiff: `${COMMAND_ID_PREFIX}.showProposedDiff`,
+  // Inline review, on whatever the caret is inside. Listed here — unlike the
+  // four commands the review lenses invoke — because these two take no
+  // arguments and so are the only ones the palette and a keybinding can offer.
+  acceptHunkAtCursor: `${COMMAND_ID_PREFIX}.acceptHunkAtCursor`,
+  rejectHunkAtCursor: `${COMMAND_ID_PREFIX}.rejectHunkAtCursor`,
 } as const;
 
 export type CommandKey = keyof typeof COMMAND_IDS;

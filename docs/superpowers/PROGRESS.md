@@ -143,6 +143,15 @@ Entirely read-only. No hard rule changes in this milestone.
 - [x] A `reference` context kind that outranks everything the machine noticed
 - [x] `ChatPromptReference` → highest-priority `ContextItem` — @-mention is a context
       source, not a second system
+- [x] Folders in the `@` menu — inferred from the files inside them, since
+      `findFiles` has no way to ask about a directory _(code complete, unverified)_
+- [x] Mentions and attachments drawn as chips under the composer — a `<textarea>`
+      renders one colour, so the mention cannot be tinted where it is typed
+- [x] Image attachments: paste, drop, and a picker; sent to the CLI as `image`
+      content blocks on its stream-json stdin, **probed against CLI 2.1.220**
+      rather than assumed _(code complete, unverified in a real window)_
+- [x] Files dragged from the Explorer become `@mentions` via `text/uri-list` — a
+      drop carries bytes, and only VS Code supplies the path
 - [x] Slash command catalogue in `shared`, contributed by the manifest
 - [x] `definitions.test.ts` extended to cover `chatParticipants[].commands`
 - [x] Permission mode **policy** — which persist, which need a restore point (pure)
@@ -184,6 +193,17 @@ and the mode picker first.
 - [x] Guard tests: unreviewed-write modes refuse without git; edits outside the
       workspace root are refused in both write paths;
       paths outside the workspace root deny
+- [x] Accept all / Reject all pinned above the composer, outside the scrolling
+      transcript — the two buttons that decide a run used to scroll away
+- [x] The sidebar stopped re-drawing the diff: hunks are read in the editor,
+      where they have syntax highlighting and the code around them
+- [x] `Accept file` / `Reject file` settle the file's review decision, so the
+      sidebar counts down as the editor is worked through _(was a dead end: the
+      inline commands rewrote the file but never resolved the review)_
+- [x] Hunk placement and lens content extracted to `hunk-lenses.ts` — pure, no
+      `vscode`, tested without an editor
+- [x] Gutter markers, overview-ruler stripes, and cursor-level accept/reject
+      keybindings _(code complete, unverified in a real window)_
 - [ ] **Milestone gate:** verify green, no path applies an unreviewed edit without a
       restore point
 

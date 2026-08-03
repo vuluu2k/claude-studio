@@ -12,6 +12,7 @@ import {
   type EngineRunId,
   type EngineUsage,
   type IDisposable,
+  type PromptAttachment,
   type RunOutcome,
 } from '@claude-studio/shared';
 
@@ -25,6 +26,15 @@ export interface EngineRequest {
    * budgeted and cached independently.
    */
   readonly systemPromptAppend?: string;
+  /**
+   * Images that belong to this turn.
+   *
+   * Part of the request rather than the config: a screenshot is something the
+   * user attached to one sentence, not a setting that outlives it. A backend
+   * with no way to accept an image drops these and says so in its own log
+   * rather than failing the run.
+   */
+  readonly attachments?: readonly PromptAttachment[];
 }
 
 export interface EngineStreamRequest extends EngineRequest {

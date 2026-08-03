@@ -113,6 +113,12 @@ export class EngineTaskExecutor implements ITaskExecutor {
       ...(context.definition.systemPromptAppend === undefined
         ? {}
         : { systemPromptAppend: context.definition.systemPromptAppend }),
+      // The plan pass sees the images too. "Build the screen in this
+      // screenshot" is a plan about a picture — planning it without the
+      // picture produces a plan about nothing, which the user then approves.
+      ...(context.definition.attachments === undefined
+        ? {}
+        : { attachments: context.definition.attachments }),
     });
     context.attachRun(run.id);
     context.setState('planning');
@@ -172,6 +178,7 @@ export class EngineTaskExecutor implements ITaskExecutor {
       ...(definition.resumeSessionId === undefined
         ? {}
         : { resumeSessionId: definition.resumeSessionId }),
+      ...(definition.attachments === undefined ? {} : { attachments: definition.attachments }),
     });
 
     context.attachRun(run.id);

@@ -69,6 +69,70 @@ async function findFiles(query: string): Promise<readonly ContextSuggestion[]> {
   });
 }
 
+/**
+ * The directories those file paths pass through, where the name matches.
+ *
+ * Separate and pure because the interesting part is not the search — VS Code
+ * has no "find me a folder" call, so directories can only be inferred from the
+ * files inside them — but the inference: which segment matched, and the fact
+ * that a hundred files under `src/engine/` are one suggestion, not a hundred.
+ *
+ * A trailing slash on the value is deliberate. It is what tells a reader that
+ * `@src/engine/` means the directory rather than a file that happens to have
+ * no extension, and the composer's chips read the same signal.
+ */
+export function foldersFromPaths(
+  paths: readonly string[],
+  query: string,
+): readonly ContextSuggestion[] {
+  if (query === '') {
+    return [];
+  }
+
+  const needle = query.toLowerCase();
+  const seen = new Map<string, ContextSuggestion>();
+
+  for (const path of paths) {
+    const segments = path.split('/');
+    // The last segment is the file itself; only what it sits inside counts.
+    for (let depth = 1; depth < segments.length; depth += 1) {
+      const name = segments[depth - 1] ?? '';
+      if (!name.toLowerCase().includes(needle)) {
+        continue;
+      }
+      const directory = segments.slice(0, depth).join('/');
+      if (seen.has(directory)) {
+        continue;
+      }
+      const parent = segments.slice(0, depth - 1).join('/');
+      seen.set(directory, {
+        value: `${directory}/`,
+        label: `${name}/`,
+        kind: 'folder' as const,
+        ...(parent === '' ? {} : { detail: parent }),
+      });
+    }
+  }
+
+  return [...seen.values()];
+}
+
+async function findFolders(query: string): Promise<readonly ContextSuggestion[]> {
+  if (query === '') {
+    return [];
+  }
+  // Files *under* a matching directory, which is the only way to ask VS Code
+  // about directories at all. The limit is higher than the file search's
+  // because many results collapse into one folder.
+  const found = await vscode.workspace.findFiles(
+    `**/*${query}*/**`,
+    '**/node_modules/**',
+    PER_SOURCE_LIMIT * 4,
+  );
+
+  return foldersFromPaths(found.map(relative), query);
+}
+
 async function findSymbols(query: string): Promise<readonly ContextSuggestion[]> {
   // The provider returns nothing for an empty query, and asking anyway wakes
   // every language server in the window for a result that cannot be used.
@@ -119,13 +183,19 @@ function openPaths(): readonly string[] {
 }
 
 export async function searchContext(query: string): Promise<readonly ContextSuggestion[]> {
-  // Both sources at once: the symbol provider is the slower of the two, and
-  // waiting for files first would add its latency to every keystroke.
-  const [files, symbols] = await Promise.all([findFiles(query), findSymbols(query)]);
+  // All three at once: the symbol provider is the slowest, and waiting for
+  // files first would add its latency to every keystroke.
+  const [files, folders, symbols] = await Promise.all([
+    findFiles(query),
+    findFolders(query),
+    findSymbols(query),
+  ]);
 
   const active = vscode.window.activeTextEditor;
 
-  return rankSuggestions(dedupeSuggestions([...symbols, ...files]), {
+  // Folders after symbols but before files: a folder is a coarser thing to
+  // attach than a file, so it should not push the file you meant off the list.
+  return rankSuggestions(dedupeSuggestions([...symbols, ...folders, ...files]), {
     ...(active === undefined ? {} : { activePath: relative(active.document.uri) }),
     openPaths: openPaths(),
     query,

@@ -45,6 +45,7 @@ export interface HostCapabilities {
 }
 
 import { type ReviewDecisionId, type ReviewFilePayload } from './review.js';
+import { type PromptAttachment } from './attachments.js';
 import { type ContextSuggestion } from './suggestions.js';
 
 /* ------------------------------------------------------------------ */
@@ -91,6 +92,14 @@ export interface WebviewSubmitPromptMessage {
   readonly prompt: string;
   /** Continue the given Claude Code session instead of starting a new one. */
   readonly resumeSessionId?: string;
+  /**
+   * Images pasted or dropped onto the composer.
+   *
+   * Absent rather than empty when there are none: `exactOptionalPropertyTypes`
+   * is on, and every layer between here and the CLI can then treat "no images"
+   * as the shape it already had.
+   */
+  readonly attachments?: readonly PromptAttachment[];
 }
 
 /**
@@ -135,6 +144,17 @@ export interface WebviewOpenReviewLineMessage {
   readonly path: string;
   /** Zero-based line to reveal. */
   readonly line: number;
+  /**
+   * Whether the editor takes the caret.
+   *
+   * Absent means no, which is what a blocked permission prompt needs: the
+   * question is still on screen and still waiting, so pulling focus out of it
+   * to peek at a line would be taking the user off the thing they were asked.
+   * The review bar wants the opposite — clicking a file there *is* the decision
+   * to go and read it, and the hunk keybindings only reach the editor that has
+   * focus.
+   */
+  readonly focus?: boolean;
 }
 
 export interface WebviewSearchFilesMessage {
@@ -201,6 +221,16 @@ export interface HostInitMessage {
   readonly type: 'host/init';
   readonly capabilities: HostCapabilities;
   readonly tasks: readonly TaskSnapshot[];
+  /**
+   * Absolute path of the first workspace folder, when there is one.
+   *
+   * Sent so the composer can turn a file dropped from the Explorer into a
+   * workspace-relative `@mention`. A drop gives the webview a `file://` URI and
+   * nothing else — the browser does not hand out a path, and the webview has no
+   * filesystem — so without this the only honest thing to write would be the
+   * absolute path.
+   */
+  readonly workspaceRoot?: string;
 }
 
 /** Past conversations, newest first. */

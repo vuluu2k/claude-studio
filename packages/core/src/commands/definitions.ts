@@ -53,6 +53,8 @@ export const Commands = {
   showMcpServers: defineCommand(COMMAND_IDS.showMcpServers, 'Show MCP Servers'),
   gitCommit: defineCommand(COMMAND_IDS.gitCommit, 'Commit with Claude'),
   showProposedDiff: defineCommand(COMMAND_IDS.showProposedDiff, 'Show Proposed Diff'),
+  acceptHunkAtCursor: defineCommand(COMMAND_IDS.acceptHunkAtCursor, 'Accept Change at Cursor'),
+  rejectHunkAtCursor: defineCommand(COMMAND_IDS.rejectHunkAtCursor, 'Reject Change at Cursor'),
 } as const;
 
 export const ALL_COMMANDS = Object.values(Commands);

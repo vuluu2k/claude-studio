@@ -1,3 +1,4 @@
+export * from './attachments.js';
 export * from './chat-commands.js';
 export * from './chat-history.js';
 export * from './command-ids.js';

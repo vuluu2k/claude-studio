@@ -103,6 +103,13 @@ export const ViewColumn = { Active: -1, Beside: -2 } as const;
 
 export const StatusBarAlignment = { Left: 1, Right: 2 } as const;
 
+export const TextEditorRevealType = {
+  Default: 0,
+  InCenter: 1,
+  InCenterIfOutsideViewport: 2,
+  AtTop: 3,
+} as const;
+
 /** The status bar item most recently created, for asserting what it renders. */
 export interface StubStatusBarItem {
   text: string;
@@ -115,7 +122,10 @@ export interface StubStatusBarItem {
 export const statusBarItems: StubStatusBarItem[] = [];
 
 export const window = {
-  showTextDocument: () => Promise.resolve(undefined),
+  // Returns an editor rather than `undefined`: the real API resolves to one,
+  // and a caller that reveals a range after opening would fail here for a
+  // reason that has nothing to do with the code under test.
+  showTextDocument: () => Promise.resolve({ revealRange: () => undefined }),
   showWarningMessage: (message: string): Promise<undefined> => {
     shownWarnings.push(message);
     return Promise.resolve(undefined);

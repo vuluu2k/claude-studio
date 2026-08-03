@@ -1,4 +1,9 @@
-import { COMMAND_IDS, isTerminalTaskState, type NativeCommandName } from '@claude-studio/shared';
+import {
+  COMMAND_IDS,
+  isTerminalTaskState,
+  type NativeCommandName,
+  type PromptAttachment,
+} from '@claude-studio/shared';
 import type { JSX } from 'react';
 import { useCallback, useEffect, useMemo, useReducer } from 'react';
 
@@ -126,7 +131,7 @@ export function App(): JSX.Element {
   }, []);
 
   const submitPrompt = useCallback(
-    (prompt: string) => {
+    (prompt: string, attachments: readonly PromptAttachment[]) => {
       const requestId = crypto.randomUUID();
       dispatch({ type: 'promptSubmitted', requestId, prompt, timestamp: Date.now() });
       // Continue the conversation rather than starting a new one. Without this
@@ -140,6 +145,7 @@ export function App(): JSX.Element {
         requestId,
         prompt,
         ...(resumeSessionId === undefined ? {} : { resumeSessionId }),
+        ...(attachments.length === 0 ? {} : { attachments }),
       });
     },
     // Depends on tasks: the session to continue changes as runs complete.
@@ -220,6 +226,7 @@ export function App(): JSX.Element {
           engine={state.engine}
           review={state.review}
           restoreFailed={state.restoreFailed === true}
+          {...(state.workspaceRoot === undefined ? {} : { workspaceRoot: state.workspaceRoot })}
           onOpenHistory={toggleHistory}
           onNativeCommand={runNativeCommand}
           busySince={busySince}

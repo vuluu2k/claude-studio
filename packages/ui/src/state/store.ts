@@ -96,6 +96,13 @@ export interface UiState {
     readonly permissionModes: readonly string[];
     readonly commands: readonly ComposerCommand[];
   };
+  /**
+   * Absolute workspace path, when the host reported one.
+   *
+   * The composer needs it to turn a file dropped from the Explorer into a
+   * relative `@mention`; nothing else reads it.
+   */
+  readonly workspaceRoot?: string;
 }
 
 /**
@@ -235,6 +242,7 @@ function applyHostMessage(state: UiState, message: HostToWebviewMessage): UiStat
         ...state,
         capabilities: message.capabilities,
         tasks: message.tasks,
+        ...(message.workspaceRoot === undefined ? {} : { workspaceRoot: message.workspaceRoot }),
       };
 
     case 'host/chatList':
