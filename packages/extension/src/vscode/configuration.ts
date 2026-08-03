@@ -129,6 +129,23 @@ export function readConfiguration(cwd = resolveWorkspaceCwd()): StudioConfigurat
   };
 }
 
+/**
+ * True when API settings were typed into Settings, whatever the backend is.
+ *
+ * Reads the settings alone, deliberately: the environment is checked because it
+ * is a good place to keep a key, not because exporting `ANTHROPIC_API_KEY` for
+ * some other tool says anything about which engine this extension should run.
+ * Only a value typed into Claude Studio's own settings is a statement of intent
+ * — and a statement the `cli` backend ignores in silence, which is what this
+ * exists to notice.
+ */
+export function hasApiSettings(): boolean {
+  const section = vscode.workspace.getConfiguration(CONFIG_SECTION);
+  return [ConfigKeys.apiBaseUrl, ConfigKeys.apiKey, ConfigKeys.apiAuthToken].some(
+    (key) => (section.get<string>(key) ?? '').trim() !== '',
+  );
+}
+
 /** True when `event` touches any Claude Studio setting. */
 export function affectsStudioConfiguration(event: vscode.ConfigurationChangeEvent): boolean {
   return event.affectsConfiguration(CONFIG_SECTION);

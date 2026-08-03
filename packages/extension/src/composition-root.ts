@@ -68,6 +68,7 @@ import {
   affectsStudioConfiguration,
   CONFIG_SECTION,
   ConfigKeys,
+  hasApiSettings,
   readConfiguration,
   type StudioConfiguration,
 } from './vscode/configuration.js';
@@ -537,6 +538,15 @@ export function createRuntime(context: vscode.ExtensionContext): StudioRuntime {
       );
     }
   } else {
+    // Configuring a base URL and a key, then watching the CLI run anyway, is a
+    // dead end with nothing on screen to explain it: the settings are read, they
+    // are simply read by an engine that is not running. Say so where it happens.
+    if (hasApiSettings()) {
+      sidebar.notify(
+        'warning',
+        'Claude Studio API settings are filled in, but the engine backend is still "cli", so they are unused. Set claudeStudio.engine.backend to "api" and reload the window.',
+      );
+    }
     // Probing spawns a process, so it must not block activation.
     void probeEngine({
       processRunner: container.get(Tokens.processRunner),
